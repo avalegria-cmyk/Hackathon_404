@@ -10,3 +10,5 @@ Propuesta completa: [docs/Propuesta_Hackathon_404_APA7.pdf](docs/Propuesta_Hacka
 | `modulo-4-reportes-ciudadanos` | Reportes ciudadanos validados con Random Forest (datos ECU 911) |
 
 Cada integrante trabaja en su rama y se integra a `main` mediante pull request.
+
+<!-- prueba de checks OWASP -->
