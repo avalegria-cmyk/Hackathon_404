@@ -14,7 +14,8 @@ Cada integrante trabaja en su rama y se integra a `main` mediante pull request.
 ## Estructura
 
 ```
-frontend/                      Interfaz web (React + Vite): inicio, login/registro, pantalla de carga y menú
+docker-compose.yml             Levanta todo el sistema; cada módulo tiene su perfil
+frontend/                      Interfaz web (React + Vite) servida por Nginx, que también reenvía /api/... a cada servicio
 servicio-auth/                 Microservicio de autenticación: registro, inicio de sesión y JWT (Node, sin dependencias)
 modulo-1-alerta-temprana/      Microservicio del módulo 1 (puerto 4001, /api/alertas)
 modulo-2-tramites-legales/     Microservicio del módulo 2 (puerto 4002, /api/tramites)
@@ -24,7 +25,51 @@ modulo-4-reportes-ciudadanos/  Microservicio del módulo 4 (puerto 4004, /api/re
 
 Cada carpeta `modulo-*` tiene un README con su puerto, su prefijo de rutas y los acuerdos para conectarse con la base.
 
-## Cómo levantar la base
+## Cómo levantar el sistema con Docker
+
+Se necesita Docker Desktop.
+
+1. En la raíz del repo, copia la configuración:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Abre `.env` y pon en `JWT_SECRET` un secreto generado con:
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+   ```
+
+3. Levanta la base (frontend y autenticación):
+
+   ```bash
+   docker compose up --build
+   ```
+
+4. Abre http://localhost:8080.
+
+Cada módulo tiene un perfil que se activa cuando su carpeta ya tiene el `Dockerfile`:
+
+| Perfil | Servicio | Carpeta |
+|--------|----------|---------|
+| `alertas` | `modulo-alertas` | `modulo-1-alerta-temprana/` |
+| `tramites` | `modulo-tramites` | `modulo-2-tramites-legales/` |
+| `puntos-seguros` | `modulo-puntos-seguros` | `modulo-3-puntos-seguros/` |
+| `reportes` | `modulo-reportes` | `modulo-4-reportes-ciudadanos/` |
+| `todos` | los cuatro | |
+
+```bash
+docker compose --profile alertas up --build
+```
+
+```bash
+docker compose --profile todos up --build
+```
+
+Solo el frontend publica un puerto (8080). Su Nginx reenvía cada `/api/...` al contenedor que lo atiende, y los servicios se hablan entre sí por nombre (por ejemplo `http://servicio-auth:4000`). Si un módulo no está levantado, sus rutas responden 503 con un mensaje claro.
+
+## Cómo trabajar sin Docker (desarrollo)
 
 Se necesita Node 24 o superior.
 
@@ -35,13 +80,7 @@ Se necesita Node 24 o superior.
    cp .env.example .env
    ```
 
-   Abre `.env` y pon en `JWT_SECRET` un secreto generado con:
-
-   ```bash
-   node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-   ```
-
-   Luego:
+   Pon un `JWT_SECRET` en `servicio-auth/.env` (mismo comando de arriba) y luego:
 
    ```bash
    npm start
@@ -55,7 +94,7 @@ Se necesita Node 24 o superior.
    npm run dev
    ```
 
-3. Abre http://localhost:5173, crea una cuenta y entra.
+3. Abre http://localhost:5173.
 
 En desarrollo, Vite reenvía cada prefijo `/api/...` al puerto de su microservicio (ver `frontend/vite.config.js`).
 
