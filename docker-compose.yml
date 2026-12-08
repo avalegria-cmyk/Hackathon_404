@@ -1,0 +1,88 @@
+# Sistema completo. Cada servicio se construye con el Dockerfile de su carpeta.
+#
+#   docker compose up --build                     base: frontend + servicio-auth
+#   docker compose --profile alertas up --build   base + módulo 1 (lo mismo con tramites, puntos-seguros, reportes)
+#   docker compose --profile todos up --build     todo el sistema
+#
+# Abre http://localhost:8080. Solo el frontend publica un puerto: Nginx reenvía cada /api/... a su servicio.
+name: hackathon-404
+
+# Protección común: sin privilegios extra y con sistema de archivos de solo lectura
+x-seguro: &seguro
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+  networks:
+    - red-hackathon
+
+# Lo que reciben todos los módulos
+x-modulo: &modulo
+  <<: *seguro
+  environment: &entorno-modulo
+    JWT_SECRET: ${JWT_SECRET:?Copia .env.example a .env y genera JWT_SECRET}
+    AUTH_URL: http://servicio-auth:4000
+
+services:
+  frontend:
+    <<: *seguro
+    build: ./frontend
+    ports:
+      - "8080:8080"
+    depends_on:
+      servicio-auth:
+        condition: service_healthy
+
+  servicio-auth:
+    <<: *seguro
+    build: ./servicio-auth
+    environment:
+      PORT: 4000
+      JWT_SECRET: ${JWT_SECRET:?Copia .env.example a .env y genera JWT_SECRET}
+    volumes:
+      - datos-auth:/app/datos
+
+  # ---- Módulos: cada integrante agrega el Dockerfile en su carpeta ----
+  # Si tu servicio necesita escribir en disco o variables propias, agrégalas en tu bloque.
+
+  modulo-alertas:
+    <<: *modulo
+    build: ./modulo-1-alerta-temprana
+    profiles: [alertas, todos]
+    environment:
+      <<: *entorno-modulo
+      PORT: 4001
+
+  modulo-tramites:
+    <<: *modulo
+    build: ./modulo-2-tramites-legales
+    profiles: [tramites, todos]
+    environment:
+      <<: *entorno-modulo
+      PORT: 4002
+
+  modulo-puntos-seguros:
+    <<: *modulo
+    build: ./modulo-3-puntos-seguros
+    profiles: [puntos-seguros, todos]
+    environment:
+      <<: *entorno-modulo
+      PORT: 4003
+
+  modulo-reportes:
+    <<: *modulo
+    build: ./modulo-4-reportes-ciudadanos
+    profiles: [reportes, todos]
+    environment:
+      <<: *entorno-modulo
+      PORT: 4004
+
+networks:
+  red-hackathon:
+
+volumes:
+  datos-auth:
