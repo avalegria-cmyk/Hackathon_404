@@ -6,3 +6,4 @@ node_modules/
 iniciar_reto.sh
 .claude/
 !.env.example
+*.local.md
