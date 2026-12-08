@@ -1,0 +1,94 @@
+import { useRef, useState } from 'react';
+import Acceso from '../components/Acceso.jsx';
+import Icon from '../components/Icon.jsx';
+import Marca from '../components/Marca.jsx';
+import { MODULOS } from '../modulos.js';
+
+const ANIO = new Date().getFullYear();
+
+// Página pública: presenta el sistema; para entrar se inicia sesión o se crea una cuenta
+export default function Inicio({ alEntrar, aviso }) {
+  // Si la sesión venció, el panel aparece abierto con el aviso
+  const [acceso, setAcceso] = useState(aviso ? 'login' : null);
+  const botonCuenta = useRef(null);
+
+  return (
+    <div className="tienda">
+      <header className="tienda-header">
+        <div className="tienda-barra">
+          <Marca />
+          <nav className="inicio-enlaces" aria-label="Secciones de la página">
+            <a href="#modulos">Módulos</a>
+            <a href="#como-funciona">Cómo funciona</a>
+          </nav>
+          <button type="button" className="button button-secondary inicio-registro" onClick={() => setAcceso('registro')}>
+            Crear cuenta
+          </button>
+          <button ref={botonCuenta} type="button" className={`tienda-cuenta ${acceso ? 'activo' : ''}`}
+            onClick={() => setAcceso('login')} aria-haspopup="dialog" aria-expanded={Boolean(acceso)}>
+            <Icon name="user" size={22} strokeWidth={1.6} />
+            <span><small>Hola, identifícate</small><strong>Iniciar sesión</strong></span>
+          </button>
+        </div>
+      </header>
+
+      <main className="tienda-main">
+        <section className="tienda-hero">
+          <span className="panel-kicker">ALERTA TEMPRANA · ECUADOR</span>
+          <h1>Anticipa la crecida, <em>protege a tu comunidad.</em></h1>
+          <p>
+            Cuando llueve fuerte río arriba, el agua llega horas después a los pueblos de aguas abajo.
+            Cruzamos datos del INAMHI, sensores y reportes ciudadanos para avisarte antes y guiarte a un lugar seguro.
+          </p>
+          <div className="tienda-hero-datos">
+            <span><Icon name="alerta-rio" size={16} /> Datos hidrometeorológicos públicos</span>
+            <span><Icon name="shield" size={16} /> Cuenta protegida con JWT</span>
+          </div>
+          <div className="inicio-acciones">
+            <button type="button" className="button button-primary" onClick={() => setAcceso('registro')}>
+              <Icon name="registro" size={17} /> Crear cuenta gratis
+            </button>
+            <button type="button" className="button button-secondary" onClick={() => setAcceso('login')}>
+              Ya tengo cuenta
+            </button>
+          </div>
+        </section>
+
+        <section id="modulos" className="tienda-catalogo" aria-labelledby="titulo-modulos">
+          <div className="tienda-catalogo-heading">
+            <div>
+              <h2 id="titulo-modulos">Cuatro módulos, un mismo objetivo</h2>
+              <span>Cada módulo es un microservicio independiente</span>
+            </div>
+          </div>
+          <ul className="modulos-grid">
+            {MODULOS.map((m) => (
+              <li key={m.id} className="surface modulo-tarjeta">
+                <span className="modulo-icono"><Icon name={m.icono} size={22} /></span>
+                <span className="panel-kicker">MÓDULO {m.numero}</span>
+                <h3>{m.nombre}</h3>
+                <p>{m.resumen}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="como-funciona" className="como-funciona surface" aria-labelledby="titulo-como">
+          <h2 id="titulo-como">Cómo funciona</h2>
+          <ol>
+            <li><strong>Detectamos</strong><span>Sensores, datos del INAMHI y reportes muestran dónde está lloviendo y cómo sube el río.</span></li>
+            <li><strong>Avisamos</strong><span>Si tu zona está aguas abajo, recibes la alerta antes de que llegue la crecida.</span></li>
+            <li><strong>Te guiamos</strong><span>Ves el punto seguro más cercano, la ruta para llegar y los trámites para después.</span></li>
+          </ol>
+        </section>
+      </main>
+
+      <footer className="tienda-footer">© {ANIO} Alerta Temprana · Hackathon 404</footer>
+
+      {acceso && (
+        <Acceso modoInicial={acceso} aviso={aviso} alEntrar={alEntrar} anclaRef={botonCuenta}
+          alCerrar={() => setAcceso(null)} />
+      )}
+    </div>
+  );
+}
