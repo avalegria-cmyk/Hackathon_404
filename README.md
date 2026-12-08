@@ -11,6 +11,8 @@ Propuesta completa: [docs/Propuesta_Hackathon_404_APA7.pdf](docs/Propuesta_Hacka
 
 Cada integrante trabaja en su rama y se integra a `main` mediante pull request.
 
+**Antes de empezar, lee la [guía del equipo](CONTRIBUTING.md)**: flujo de trabajo, commits semánticos, pull requests y qué no se sube al repo.
+
 ## Estructura
 
 ```
