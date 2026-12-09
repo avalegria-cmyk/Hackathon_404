@@ -68,7 +68,7 @@ class ErrorHttp(Exception):
 
 
 def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
-    app = FastAPI(title="Reportes ciudadanos", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Reportes ciudadanos", docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
 
     @app.exception_handler(ErrorHttp)
     async def _error(_, e: ErrorHttp):
@@ -92,6 +92,8 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
     def salud():
         return {"estado": "ok", "servicio": "reportes", "modelo": validador.meta["version"]}
 
+    # Nginx solo reenvía /api/reportes/... (con barra), así que se aceptan las dos formas
+    @app.post("/api/reportes/")
     @app.post("/api/reportes")
     async def crear(request: Request):
         quien = usuario(request)

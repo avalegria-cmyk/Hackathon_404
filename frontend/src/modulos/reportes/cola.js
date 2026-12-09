@@ -43,7 +43,8 @@ const enviar = async (reporte) => {
   const sesion = leerSesion();
   let respuesta;
   try {
-    respuesta = await fetch(`${API_URL}/api/reportes`, {
+    // Con barra final: Nginx redirige /api/reportes a /api/reportes/ y en la redirección se pierde el POST
+    respuesta = await fetch(`${API_URL}/api/reportes/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(sesion ? { Authorization: `Bearer ${sesion.token}` } : {}) },
       body: JSON.stringify(datos),

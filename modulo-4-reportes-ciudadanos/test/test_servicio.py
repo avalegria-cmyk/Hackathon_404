@@ -141,3 +141,8 @@ def test_resumir_lluvia():
     assert r["lluvia_mes"] == 300.0 and r["lluvia_max_1d"] == 10.0 and r["lluvia_max_3d"] == 30.0
     assert r["lluvia_mes_anterior"] == 300.0
     assert resumir({hoy: 5.0}, hoy) is None
+
+
+def test_acepta_ruta_con_barra(cliente):
+    r = cliente.post("/api/reportes/", json=reporte(), headers=token())
+    assert r.status_code == 201
