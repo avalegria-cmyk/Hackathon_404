@@ -80,9 +80,13 @@ services:
     environment:
       <<: *entorno-modulo
       PORT: 4004
+    # Los reportes se guardan en SQLite dentro de este volumen
+    volumes:
+      - datos-reportes:/app/datos
 
 networks:
   red-hackathon:
 
 volumes:
   datos-auth:
+  datos-reportes:

@@ -2,7 +2,45 @@
 
 Microservicio del **módulo 4**. Esta carpeta es del integrante a cargo del módulo: elige aquí el lenguaje, el framework y la estructura que prefieras.
 
-**Qué hace:** recibe reportes de eventos (por ejemplo, "la creciente se llevó un puente") y usa un modelo Random Forest entrenado con datos abiertos del ECU 911 para estimar si el reporte es real y confirmar la localidad.
+**Qué hace:** recibe reportes de eventos (por ejemplo, "la creciente se llevó un puente"), los guarda y usa el Modelo 2 (Random Forest) con la lluvia real de los últimos 30 días para estimar qué tan probable es cada reporte. También revisa si el GPS del celular coincide con la parroquia reportada.
+
+## Microservicio
+
+Python 3.12 + FastAPI. El código está en `servicio/` y las pruebas en `test/`.
+
+| Ruta | Qué hace |
+|------|----------|
+| `GET /api/reportes/salud` | Comprueba que el servicio está vivo |
+| `POST /api/reportes` | Recibe un reporte (requiere token). Responde `estado` (`probable` o `en_revision`), `probabilidad` y `localidad` (`confirmada`, `no_coincide` o `sin_gps`) |
+| `GET /api/reportes/mios` | Reportes de la persona que inició sesión |
+
+- La lluvia sale de la API gratuita de NASA POWER para la celda de la parroquia. Si no responde, el reporte queda `en_revision`.
+- Sismo y Otro no tienen modelo: quedan siempre `en_revision`.
+- Si el mismo reporte llega dos veces (reintentos o, más adelante, la red mesh), se responde el que ya estaba guardado.
+
+Para correrlo en desarrollo (desde esta carpeta):
+
+```bash
+cp .env.example .env
+```
+
+Pon en `.env` el mismo `JWT_SECRET` de `servicio-auth/.env`. Luego:
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/pip install -r requirements.txt pytest httpx
+```
+
+```bash
+.venv/bin/uvicorn servicio.servidor:app --port 4004
+```
+
+```bash
+.venv/bin/python -m pytest test -q
+```
 
 ## Modelos de validación
 
@@ -49,7 +87,7 @@ entrenamiento/.venv/bin/pip install -r entrenamiento/requirements.txt
 
 - Las rutas protegidas reciben el token del servicio de autenticación en la cabecera `Authorization: Bearer <token>`.
 - No subas contraseñas, tokens ni archivos `.env`: usa un `.env.example` con valores de ejemplo.
-- En el frontend, tu módulo ya tiene su enlace en el menú y hoy muestra una pantalla "en construcción" (`frontend/src/pages/Modulo.jsx`). Cuando tengas la tuya, crea tu componente y conéctalo en `frontend/src/App.jsx`.
+- La pantalla del módulo está en `frontend/src/modulos/reportes/`.
 
 ## Docker
 

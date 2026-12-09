@@ -1,0 +1,143 @@
+"""Pruebas del microservicio. Correr desde modulo-4-reportes-ciudadanos: .venv/bin/python -m pytest test -q"""
+import base64
+import hashlib
+import hmac
+import json
+import time
+import uuid
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from servicio.almacen import Almacen
+from servicio.app import crear_app
+from servicio.lluvia import resumir
+from servicio.validador import Validador
+
+SECRETO = "secreto-de-prueba"
+MODELO = Path(__file__).resolve().parent.parent / "modelo-2"
+LLUVIOSO = {"lluvia_mes": 600.0, "lluvia_max_1d": 80.0, "lluvia_max_3d": 170.0, "lluvia_mes_anterior": 450.0, "hasta": "x"}
+SECO = {"lluvia_mes": 5.0, "lluvia_max_1d": 2.0, "lluvia_max_3d": 4.0, "lluvia_mes_anterior": 10.0, "hasta": "x"}
+
+
+def token(sub="1", segundos=600, secreto=SECRETO):
+    b64 = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).rstrip(b"=").decode()  # noqa: E731
+    contenido = f"{b64({'alg': 'HS256', 'typ': 'JWT'})}.{b64({'sub': sub, 'nombre': 'Prueba', 'exp': int(time.time()) + segundos})}"
+    firma = base64.urlsafe_b64encode(hmac.new(secreto.encode(), contenido.encode(), hashlib.sha256).digest()).rstrip(b"=").decode()
+    return {"Authorization": f"Bearer {contenido}.{firma}"}
+
+
+@pytest.fixture(scope="module")
+def validador():
+    return Validador(MODELO)
+
+
+@pytest.fixture
+def cliente(validador):
+    validador.buscar_lluvia = lambda *_: LLUVIOSO
+    return TestClient(crear_app(validador, Almacen(":memory:"), SECRETO))
+
+
+def reporte(**cambios):
+    base = {
+        "id": str(uuid.uuid4()), "categoria": "inundacion", "afectaciones": ["viviendas"], "gravedad": "moderada",
+        "personas_en_peligro": False, "cod_parroquia": "230250",
+        "ubicacion": {"lat": -0.01, "lon": -79.38, "precision_m": 12, "origen": "gps"},
+        "fecha_evento": datetime.now(timezone.utc).isoformat(), "descripcion": "  el río subió  ", "foto": None,
+        "lugar": {"parroquia": "La Concordia"}, "creadoEn": "ignorado",
+    }
+    return {**base, **cambios}
+
+
+def test_salud(cliente):
+    r = cliente.get("/api/reportes/salud")
+    assert r.status_code == 200 and r.json()["estado"] == "ok"
+
+
+def test_sin_token_401(cliente):
+    assert cliente.post("/api/reportes", json=reporte()).status_code == 401
+    assert cliente.post("/api/reportes", json=reporte(), headers=token(secreto="otro")).status_code == 401
+    assert cliente.post("/api/reportes", json=reporte(), headers=token(segundos=-10)).status_code == 401
+
+
+def test_crea_y_valida(cliente):
+    r = cliente.post("/api/reportes", json=reporte(), headers=token())
+    assert r.status_code == 201, r.text
+    datos = r.json()
+    assert datos["estado"] in ("probable", "en_revision")
+    assert 0 <= datos["probabilidad"] <= 1
+    assert datos["localidad"] == "confirmada"
+    assert datos["descripcion"] == "el río subió"
+    assert "foto" not in datos and "usuario_id" not in datos
+
+
+def test_lluvia_cambia_la_probabilidad(validador):
+    hoy = date.today()
+    validador.buscar_lluvia = lambda *_: LLUVIOSO
+    mojado = validador.validar("230250", "inundacion", hoy)["probabilidad"]
+    validador.buscar_lluvia = lambda *_: SECO
+    seco = validador.validar("230250", "inundacion", hoy)["probabilidad"]
+    assert mojado > seco
+
+
+def test_sismo_y_sin_lluvia_quedan_en_revision(validador):
+    assert validador.validar("230250", "sismo", date.today())["estado"] == "en_revision"
+    validador.buscar_lluvia = lambda *_: None
+    r = validador.validar("230250", "inundacion", date.today())
+    assert r["estado"] == "en_revision" and r["motivo"] == "sin_datos_de_lluvia"
+
+
+def test_duplicado_devuelve_el_mismo(cliente):
+    datos = reporte()
+    primero = cliente.post("/api/reportes", json=datos, headers=token()).json()
+    segundo = cliente.post("/api/reportes", json=datos, headers=token())
+    assert segundo.status_code == 200 and segundo.json()["id"] == primero["id"]
+    assert cliente.post("/api/reportes", json=datos, headers=token(sub="2")).status_code == 409
+
+
+def test_gps_lejos_no_coincide(cliente):
+    r = cliente.post("/api/reportes", json=reporte(ubicacion={"lat": -2.9, "lon": -79.0}), headers=token())
+    assert r.json()["localidad"] == "no_coincide"
+    r = cliente.post("/api/reportes", json=reporte(ubicacion=None), headers=token())
+    assert r.json()["localidad"] == "sin_gps"
+
+
+@pytest.mark.parametrize("cambio", [
+    {"categoria": "volcan"},
+    {"gravedad": "extrema"},
+    {"cod_parroquia": "12"},
+    {"cod_parroquia": "999999"},
+    {"afectaciones": ["casas"]},
+    {"descripcion": "x" * 141},
+    {"foto": "data:text/html;base64,PHNjcmlwdD4="},
+    {"ubicacion": {"lat": 40.0, "lon": -79.0}},
+    {"fecha_evento": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()},
+    {"fecha_evento": (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()},
+    {"id": "../../etc"},
+])
+def test_rechaza_datos_invalidos(cliente, cambio):
+    r = cliente.post("/api/reportes", json=reporte(**cambio), headers=token())
+    assert r.status_code == 422 and "mensaje" in r.json()
+
+
+def test_cuerpo_grande_413(cliente):
+    r = cliente.post("/api/reportes", content=b"x" * (3 * 1024 * 1024), headers={**token(), "Content-Type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_mios_solo_del_usuario(cliente):
+    cliente.post("/api/reportes", json=reporte(), headers=token(sub="7"))
+    cliente.post("/api/reportes", json=reporte(), headers=token(sub="8"))
+    mios = cliente.get("/api/reportes/mios", headers=token(sub="7")).json()["reportes"]
+    assert len(mios) == 1
+
+
+def test_resumir_lluvia():
+    hoy = date(2026, 12, 9)
+    diaria = {hoy - timedelta(days=i): 10.0 for i in range(2, 70)}  # los 2 últimos días aún no publicados
+    r = resumir(diaria, hoy)
+    assert r["lluvia_mes"] == 300.0 and r["lluvia_max_1d"] == 10.0 and r["lluvia_max_3d"] == 30.0
+    assert r["lluvia_mes_anterior"] == 300.0
+    assert resumir({hoy: 5.0}, hoy) is None
