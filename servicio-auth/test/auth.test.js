@@ -72,3 +72,14 @@ describe('registro e inicio de sesión', () => {
     assert.equal((await pedir('/api/auth/perfil')).estado, 401);
   });
 });
+
+describe('roles', () => {
+  it('cambia el rol de una cuenta existente y no de una que no existe', () => {
+    const usuarios = abrirUsuarios(':memory:');
+    usuarios.crear('Op', 'op@correo.com', 'hash');
+    assert.equal(usuarios.cambiarRol('op@correo.com', 'OPERADOR'), true);
+    assert.equal(usuarios.buscarPorCorreo('op@correo.com').rol, 'OPERADOR');
+    assert.equal(usuarios.cambiarRol('nadie@correo.com', 'OPERADOR'), false);
+    usuarios.cerrar();
+  });
+});
