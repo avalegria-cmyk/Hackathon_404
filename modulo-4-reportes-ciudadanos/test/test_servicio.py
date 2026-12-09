@@ -56,9 +56,9 @@ def test_salud(cliente):
     assert r.status_code == 200 and r.json()["estado"] == "ok"
 
 
-def test_sin_token_401(cliente):
-    assert cliente.post("/api/reportes", json=reporte()).status_code == 401
+def test_token_invalido_401(cliente):
     assert cliente.post("/api/reportes", json=reporte(), headers=token(secreto="otro")).status_code == 401
+    assert cliente.get("/api/reportes/mios").status_code == 401
     assert cliente.post("/api/reportes", json=reporte(), headers=token(segundos=-10)).status_code == 401
 
 
@@ -175,3 +175,23 @@ def test_operador_confirma_y_ciudadano_lo_ve(cliente):
     assert leve["id"] in [x["id"] for x in revisados]
     mios = cliente.get("/api/reportes/mios", headers=token(sub="5")).json()["reportes"]
     assert {m["id"]: m["revision"] for m in mios}[leve["id"]] == "confirmado"
+
+
+def test_reporte_sin_cuenta_queda_en_revision(cliente):
+    datos = reporte(personas_en_peligro=True)
+    r = cliente.post("/api/reportes/", json=datos)
+    assert r.status_code == 201, r.text
+    assert r.json()["estado"] == "en_revision" and r.json()["motivo"] == "sin_cuenta"
+    assert r.json()["probabilidad"] is not None  # el operador igual ve lo que estima el modelo
+    assert cliente.post("/api/reportes/", json=datos).status_code == 200  # reenvío del mismo reporte
+    assert cliente.post("/api/reportes/", json=datos, headers=token()).status_code == 409
+    lista = cliente.get("/api/reportes/revision", headers=token(rol="OPERADOR")).json()["reportes"]
+    assert lista[0]["id"] == datos["id"] and lista[0]["usuario_nombre"] is None
+
+
+def test_limite_de_reportes_sin_cuenta(cliente):
+    ip = {"X-Real-IP": "10.0.0.9"}
+    estados = [cliente.post("/api/reportes/", json=reporte(), headers=ip).status_code for _ in range(6)]
+    assert estados == [201] * 5 + [429]
+    assert cliente.post("/api/reportes/", json=reporte(), headers={"X-Real-IP": "10.0.0.10"}).status_code == 201
+    assert cliente.post("/api/reportes/", json=reporte(), headers=token()).status_code == 201  # con cuenta no hay límite

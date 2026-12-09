@@ -11,13 +11,14 @@ Python 3.12 + FastAPI. El código está en `servicio/` y las pruebas en `test/`.
 | Ruta | Qué hace |
 |------|----------|
 | `GET /api/reportes/salud` | Comprueba que el servicio está vivo |
-| `POST /api/reportes` | Recibe un reporte (requiere token). Responde `estado` (`probable` o `en_revision`), `probabilidad` y `localidad` (`confirmada`, `no_coincide` o `sin_gps`) |
+| `POST /api/reportes/` | Recibe un reporte, con o sin cuenta. Responde `estado` (`probable` o `en_revision`), `probabilidad` y `localidad` (`confirmada`, `no_coincide` o `sin_gps`) |
 | `GET /api/reportes/mios` | Reportes de la persona que inició sesión |
 | `GET /api/reportes/revision` | Solo `OPERADOR` o `ADMIN`. Reportes por revisar, primero los que tienen personas en peligro y los graves. `?estado=en_revision\|probable\|todos`, `?revisados=true` |
 | `PATCH /api/reportes/{id}/revision` | Solo `OPERADOR` o `ADMIN`. Body `{"decision": "confirmado" \| "descartado", "nota": "..."}` |
 
 - La lluvia sale de la API gratuita de NASA POWER para la celda de la parroquia. Si no responde, el reporte queda `en_revision`.
 - Sismo y Otro no tienen modelo: quedan siempre `en_revision`.
+- **Sin cuenta** (botón "Reportar una emergencia" de la portada): el modelo calcula la probabilidad, pero el reporte queda siempre `en_revision` para que lo decida un operador. Se aceptan 5 reportes sin cuenta cada 10 minutos por dirección IP.
 - El modelo nunca rechaza: un operador confirma o descarta desde la pestaña "Panel del operador" (solo la ven las cuentas con rol `OPERADOR` o `ADMIN`; ver "Roles" en el README principal). El ciudadano ve la decisión en "Mis reportes".
 - Si el mismo reporte llega dos veces (reintentos o, más adelante, la red mesh), se responde el que ya estaba guardado.
 

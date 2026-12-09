@@ -410,3 +410,12 @@ html { scroll-padding-top: 80px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---- Reporte de emergencia sin cuenta (módulo 4) ---- */
+.boton-reportar { color: #fff; background: #c8443a; }
+.boton-reportar:hover:not(:disabled) { background: #b23a31; }
+.estado-pill.estado-abierto { color: #a33a2e; background: #fdecea; }
+.reporte-publico { display: grid; gap: 14px; }
+.reporte-volver { font-size: 13px; }
+.reporte-sin-cuenta { margin: 0; padding: 12px 14px; color: #4b6573; border: 1px solid #d7e8ef; border-radius: 12px; background: #fff; font-size: 12px; line-height: 1.6; }
+.modulo-icono + h3 { margin-top: 16px !important; }
