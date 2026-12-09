@@ -33,8 +33,7 @@ export default function Reportes({ modulo }) {
 
   return (
     <>
-      <Encabezado icono={modulo.icono} kicker={`MÓDULO ${modulo.numero}`} titulo={modulo.nombre}
-        descripcion="Cuéntanos qué pasa con unos toques. Tu reporte llega a las autoridades y un modelo estima qué tan probable es." />
+      <Encabezado icono={modulo.icono} titulo={modulo.nombre} />
 
       <div className="reportes-barra">
         <div className="acceso-pestanas reportes-pestanas" role="tablist" aria-label="Reportes">
