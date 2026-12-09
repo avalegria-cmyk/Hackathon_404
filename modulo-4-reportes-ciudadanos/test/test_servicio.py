@@ -22,9 +22,9 @@ LLUVIOSO = {"lluvia_mes": 600.0, "lluvia_max_1d": 80.0, "lluvia_max_3d": 170.0, 
 SECO = {"lluvia_mes": 5.0, "lluvia_max_1d": 2.0, "lluvia_max_3d": 4.0, "lluvia_mes_anterior": 10.0, "hasta": "x"}
 
 
-def token(sub="1", segundos=600, secreto=SECRETO):
+def token(sub="1", segundos=600, secreto=SECRETO, rol="CIUDADANO"):
     b64 = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).rstrip(b"=").decode()  # noqa: E731
-    contenido = f"{b64({'alg': 'HS256', 'typ': 'JWT'})}.{b64({'sub': sub, 'nombre': 'Prueba', 'exp': int(time.time()) + segundos})}"
+    contenido = f"{b64({'alg': 'HS256', 'typ': 'JWT'})}.{b64({'sub': sub, 'nombre': 'Prueba', 'rol': rol, 'exp': int(time.time()) + segundos})}"
     firma = base64.urlsafe_b64encode(hmac.new(secreto.encode(), contenido.encode(), hashlib.sha256).digest()).rstrip(b"=").decode()
     return {"Authorization": f"Bearer {contenido}.{firma}"}
 
@@ -146,3 +146,32 @@ def test_resumir_lluvia():
 def test_acepta_ruta_con_barra(cliente):
     r = cliente.post("/api/reportes/", json=reporte(), headers=token())
     assert r.status_code == 201
+
+
+def test_panel_solo_para_operadores(cliente):
+    assert cliente.get("/api/reportes/revision").status_code == 401
+    assert cliente.get("/api/reportes/revision", headers=token()).status_code == 403
+    assert cliente.get("/api/reportes/revision", headers=token(rol="OPERADOR")).status_code == 200
+    assert cliente.get("/api/reportes/revision", headers=token(rol="ADMIN")).status_code == 200
+
+
+def test_operador_confirma_y_ciudadano_lo_ve(cliente):
+    leve = cliente.post("/api/reportes", json=reporte(gravedad="leve"), headers=token(sub="5")).json()
+    urgente = cliente.post("/api/reportes", json=reporte(personas_en_peligro=True), headers=token(sub="5")).json()
+    lista = cliente.get("/api/reportes/revision", headers=token(sub="9", rol="OPERADOR")).json()["reportes"]
+    assert [r["id"] for r in lista][:1] == [urgente["id"]]  # personas en peligro primero
+    assert lista[0]["lugar"]["parroquia"] and "usuario_id" not in lista[0]
+
+    op = token(sub="9", rol="OPERADOR")
+    assert cliente.patch(f"/api/reportes/{leve['id']}/revision", json={"decision": "aprobado"}, headers=op).status_code == 422
+    assert cliente.patch(f"/api/reportes/{leve['id']}/revision", json={"decision": "confirmado"}, headers=token(sub="5")).status_code == 403
+    assert cliente.patch("/api/reportes/no-existe-123/revision", json={"decision": "confirmado"}, headers=op).status_code == 404
+    r = cliente.patch(f"/api/reportes/{leve['id']}/revision", json={"decision": "confirmado", "nota": " visto en cámara "}, headers=op)
+    assert r.status_code == 200 and r.json()["revision"] == "confirmado" and r.json()["nota_revision"] == "visto en cámara"
+
+    pendientes = cliente.get("/api/reportes/revision", headers=op).json()["reportes"]
+    assert leve["id"] not in [x["id"] for x in pendientes]
+    revisados = cliente.get("/api/reportes/revision?revisados=true", headers=op).json()["reportes"]
+    assert leve["id"] in [x["id"] for x in revisados]
+    mios = cliente.get("/api/reportes/mios", headers=token(sub="5")).json()["reportes"]
+    assert {m["id"]: m["revision"] for m in mios}[leve["id"]] == "confirmado"
