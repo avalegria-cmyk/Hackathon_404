@@ -11,3 +11,4 @@ iniciar_reto.sh
 # Datos crudos de entrenamiento (ECU 911): no se suben, solo el modelo entrenado
 modulo-4-reportes-ciudadanos/datos-entrenamiento/
 .ipynb_checkpoints/
+modulo-4-reportes-ciudadanos/entrenamiento/.venv/
