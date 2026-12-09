@@ -12,3 +12,6 @@ iniciar_reto.sh
 modulo-4-reportes-ciudadanos/datos-entrenamiento/
 .ipynb_checkpoints/
 modulo-4-reportes-ciudadanos/entrenamiento/.venv/
+modulo-4-reportes-ciudadanos/.venv/
+modulo-4-reportes-ciudadanos/datos/
+.pytest_cache/

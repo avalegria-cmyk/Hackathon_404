@@ -1,0 +1,140 @@
+"""Rutas del microservicio de reportes ciudadanos (módulo 4)."""
+from datetime import datetime, timedelta, timezone
+from typing import Literal
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from .almacen import Almacen
+from .seguridad import verificar_token
+from .validador import Validador
+
+LIMITE_CUERPO = 2 * 1024 * 1024  # la foto llega comprimida a ~1024 px; 2 MB sobra
+LARGO_FOTO = 1_600_000
+DIAS_ATRAS = 30  # con la red mesh un reporte puede tardar en llegar, pero no más de esto
+
+Categoria = Literal["inundacion", "deslizamiento", "lluvia_fuerte", "incendio_forestal", "sismo", "otro"]
+Afectacion = Literal["viviendas", "via", "puente", "personas", "cultivos", "servicios"]
+
+
+class Ubicacion(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    # Ecuador continental y Galápagos
+    lat: float = Field(ge=-6, le=2.5)
+    lon: float = Field(ge=-92.5, le=-75)
+    precision_m: float | None = Field(default=None, ge=0, le=100_000)
+    origen: Literal["gps", "manual"] | None = None
+
+
+class ReporteEntrada(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(pattern=r"^[A-Za-z0-9-]{8,64}$")
+    categoria: Categoria
+    afectaciones: list[Afectacion] = Field(default_factory=list, max_length=6)
+    gravedad: Literal["leve", "moderada", "grave"]
+    personas_en_peligro: bool
+    cod_parroquia: str = Field(pattern=r"^\d{6}$")
+    ubicacion: Ubicacion | None = None
+    fecha_evento: datetime
+    descripcion: str | None = Field(default=None, max_length=140)
+    foto: str | None = Field(default=None, max_length=LARGO_FOTO, pattern=r"^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$")
+
+    @field_validator("afectaciones")
+    @classmethod
+    def sin_repetidas(cls, valor):
+        return list(dict.fromkeys(valor))
+
+    @field_validator("descripcion")
+    @classmethod
+    def limpiar(cls, valor):
+        valor = (valor or "").strip()
+        return valor or None
+
+    @field_validator("fecha_evento")
+    @classmethod
+    def fecha_razonable(cls, valor: datetime):
+        if valor.tzinfo is None:
+            valor = valor.replace(tzinfo=timezone.utc)
+        ahora = datetime.now(timezone.utc)
+        if valor > ahora + timedelta(hours=1) or valor < ahora - timedelta(days=DIAS_ATRAS):
+            raise ValueError(f"la fecha debe estar entre hoy y {DIAS_ATRAS} días atrás")
+        return valor
+
+
+class ErrorHttp(Exception):
+    def __init__(self, estado: int, mensaje: str):
+        self.estado, self.mensaje = estado, mensaje
+
+
+def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
+    app = FastAPI(title="Reportes ciudadanos", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.exception_handler(ErrorHttp)
+    async def _error(_, e: ErrorHttp):
+        return JSONResponse({"mensaje": e.mensaje}, status_code=e.estado)
+
+    @app.middleware("http")
+    async def _cabeceras(request: Request, siguiente):
+        respuesta = await siguiente(request)
+        respuesta.headers["Cache-Control"] = "no-store"
+        respuesta.headers["X-Content-Type-Options"] = "nosniff"
+        return respuesta
+
+    def usuario(request: Request) -> dict:
+        cabecera = request.headers.get("authorization", "")
+        datos = verificar_token(cabecera[7:], secreto) if cabecera.startswith("Bearer ") else None
+        if not datos or not datos.get("sub"):
+            raise ErrorHttp(401, "Inicia sesión para reportar")
+        return datos
+
+    @app.get("/api/reportes/salud")
+    def salud():
+        return {"estado": "ok", "servicio": "reportes", "modelo": validador.meta["version"]}
+
+    @app.post("/api/reportes")
+    async def crear(request: Request):
+        quien = usuario(request)
+        if int(request.headers.get("content-length") or 0) > LIMITE_CUERPO:
+            raise ErrorHttp(413, "El reporte es demasiado grande")
+        cuerpo = b""
+        async for parte in request.stream():
+            cuerpo += parte
+            if len(cuerpo) > LIMITE_CUERPO:
+                raise ErrorHttp(413, "El reporte es demasiado grande")
+        try:
+            r = ReporteEntrada.model_validate_json(cuerpo)
+        except ValidationError as e:
+            campos = sorted({str(err["loc"][0]) for err in e.errors() if err["loc"]})
+            raise ErrorHttp(422, f"Datos del reporte no válidos: {', '.join(campos) or 'formato'}") from None
+
+        # El mismo reporte puede llegar dos veces (reintentos o, más adelante, la red mesh): se responde el que ya está
+        existente = almacen.buscar(r.id)
+        if existente:
+            if almacen.dueno(r.id) != str(quien["sub"]):
+                raise ErrorHttp(409, "Ese identificador de reporte ya existe")
+            return JSONResponse({**existente, "lugar": validador.lugar(existente["cod_parroquia"])}, status_code=200)
+
+        if not validador.existe_parroquia(r.cod_parroquia):
+            raise ErrorHttp(422, "Parroquia desconocida")
+
+        resultado = validador.validar(r.cod_parroquia, r.categoria, r.fecha_evento.date())
+        u = r.ubicacion
+        almacen.guardar({
+            "id": r.id, "usuario_id": str(quien["sub"]), "usuario_nombre": quien.get("nombre"),
+            "categoria": r.categoria, "gravedad": r.gravedad, "afectaciones": r.afectaciones,
+            "personas_en_peligro": r.personas_en_peligro, "cod_parroquia": r.cod_parroquia,
+            "lat": u.lat if u else None, "lon": u.lon if u else None,
+            "precision_m": u.precision_m if u else None, "origen_ubicacion": u.origen if u else None,
+            "localidad": validador.localidad(r.cod_parroquia, u.lat if u else None, u.lon if u else None),
+            "descripcion": r.descripcion, "foto": r.foto,
+            "fecha_evento": r.fecha_evento.isoformat(),
+            "estado": resultado["estado"], "probabilidad": resultado["probabilidad"], "motivo": resultado["motivo"],
+        })
+        return JSONResponse({**almacen.buscar(r.id), "lugar": validador.lugar(r.cod_parroquia)}, status_code=201)
+
+    @app.get("/api/reportes/mios")
+    def mios(request: Request):
+        return {"reportes": almacen.de_usuario(str(usuario(request)["sub"]))}
+
+    return app

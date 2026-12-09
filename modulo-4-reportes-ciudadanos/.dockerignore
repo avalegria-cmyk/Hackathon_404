@@ -1,0 +1,6 @@
+# Solo entran requirements.txt, servicio/ y modelo-2/
+*
+!requirements.txt
+!servicio/
+!modelo-2/
+**/__pycache__
