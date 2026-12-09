@@ -34,7 +34,7 @@ export const MODULOS = [
     nombre: 'Reportes ciudadanos',
     icono: 'reporte',
     rama: 'modulo-4-reportes-ciudadanos',
-    resumen: 'Reporta un evento y un modelo Random Forest estima si es real.',
-    descripcion: 'Formulario para reportar lo que pasó y dónde. Un modelo entrenado con datos abiertos del ECU 911 estima la probabilidad de que el reporte sea real.',
+    resumen: 'Reporta un evento con unos toques; un modelo Random Forest estima qué tan probable es.',
+    descripcion: 'Reporte en 3 pasos que funciona sin conexión. Un modelo entrenado con eventos del SNGR, lluvia y zonas de riesgo estima qué tan probable es cada reporte.',
   },
 ];
