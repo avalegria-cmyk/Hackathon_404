@@ -91,12 +91,6 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="sidebar-note">
-          <span className="note-icon"><Icon name="shield" size={18} /></span>
-          <p>Cada módulo es un microservicio independiente.</p>
-          <span>Acceso con JWT de 30 minutos.</span>
-        </div>
-
         <div className="sidebar-profile">
           <span className="avatar">{inicial}</span>
           <span className="profile-copy">
