@@ -8,3 +8,6 @@ matplotlib==3.10.9
 seaborn==0.13.2
 joblib==1.5.3
 jupyter
+# Modelo 2 (mapas de susceptibilidad)
+geopandas==1.2.1
+pyogrio

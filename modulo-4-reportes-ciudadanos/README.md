@@ -4,23 +4,39 @@ Microservicio del **módulo 4**. Esta carpeta es del integrante a cargo del mód
 
 **Qué hace:** recibe reportes de eventos (por ejemplo, "la creciente se llevó un puente") y usa un modelo Random Forest entrenado con datos abiertos del ECU 911 para estimar si el reporte es real y confirmar la localidad.
 
-## Modelo de validación
+## Modelos de validación
 
-| Carpeta | Qué contiene | ¿Se sube? |
+Ninguna fuente pública dice si un reporte fue real o falso, así que el modelo estima **qué tan creíble** es: la probabilidad de que ese tipo de evento (inundación, lluvia fuerte, deslizamiento o incendio forestal) ocurra en esa parroquia y ese mes. Si supera el umbral de su categoría, el reporte queda `probable`; si no, queda `en_revision` y nunca se rechaza solo.
+
+| | Modelo 1 | **Modelo 2 (recomendado)** |
 |---|---|---|
-| `entrenamiento/` | `entrenamiento_modelo.ipynb` con todo el proceso: problema, datos, limpieza, exploración, comparación de 8 modelos y exportación | Sí |
-| `modelo/` | modelo entrenado (`modelo_validacion.joblib`), historial por parroquia, catálogo de parroquias, metadatos y tabla comparativa | Sí |
-| `datos-entrenamiento/` | datos crudos del ECU 911 (ene-oct 2026, ~300 MB) | **No** (está en `.gitignore`) |
+| Notebook | `entrenamiento/entrenamiento_modelo.ipynb` | `entrenamiento/modelo_2_eventos_lluvia_reportes.ipynb` |
+| Carpeta exportada | `modelo/` | `modelo-2/` |
+| Datos | ECU 911, ene-oct 2026 | SNGR 2010-2023 (43 mil eventos naturales confirmados) + lluvia diaria NASA POWER + mapas de susceptibilidad del SNGR |
+| Prueba | ago-oct 2026 | 2021-2023 y, aparte, reportes del ECU 911 de 2026 |
+| Modelo elegido | Random Forest | Random Forest (frente a XGBoost, Gradient Boosting, árbol, regresión logística y Naive Bayes) |
+| Inundación (PR-AUC en prueba) | 0,17 | 0,32 |
 
-Los datos del ECU 911 no traen la etiqueta real/falso, así que el modelo estima **qué tan creíble** es un reporte: la probabilidad de que ese tipo de evento ocurra en esa parroquia y ese mes según el historial. Si la probabilidad supera el umbral de su categoría, el reporte queda como `probable`; si no, queda `en_revision` y nunca se rechaza solo. El modelo elegido fue Random Forest (PR-AUC 0,66, ROC-AUC 0,91 en la prueba de agosto a octubre).
+El Modelo 2 usa la **lluvia del mes**, así que en el servicio hay que pedirla a la API gratuita de NASA POWER (u Open-Meteo) para la celda de la parroquia. La sección 9.1 del notebook muestra cómo validar un reporte con los archivos de `modelo-2/`.
 
-Para volver a entrenar, coloca los archivos del ECU 911 en `datos-entrenamiento/` y ejecuta el notebook:
+### Datos de entrenamiento (no se suben)
+
+`datos-entrenamiento/` está en `.gitignore`. Para volver a entrenar, coloca ahí:
+
+| Archivo o carpeta | Fuente |
+|---|---|
+| `incidentes_*.csv / .xlsx` | ECU 911, datos abiertos de incidentes 2026 |
+| `sngr_eventos_peligrosos_2010_2023.csv` | SNGR, registro histórico de eventos peligrosos (capa pública `REGISTRO_HISTORICO_EVENTOS_PELIGROSOS` de Esri Ecuador) |
+| `lluvia_nasa_power_diaria.csv` | NASA POWER, `PRECTOTCORR` diaria 2010-2026 en celdas de 0,5° |
+| `susceptibilidad/inundaciones/`, `susceptibilidad/movimientos_en_masa/` | SNGR, mapas de susceptibilidad (repositorio Alertas Ecuador) |
 
 ```bash
-pip install -r entrenamiento/requirements.txt
+python3 -m venv entrenamiento/.venv
 ```
 
-La sección 8.1 del notebook muestra cómo usar el modelo exportado desde el servicio (`validar_reporte`).
+```bash
+entrenamiento/.venv/bin/pip install -r entrenamiento/requirements.txt
+```
 
 ## Acuerdos para conectarlo con la base
 
