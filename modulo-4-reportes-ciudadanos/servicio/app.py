@@ -1,4 +1,6 @@
 """Rutas del microservicio de reportes ciudadanos (módulo 4)."""
+import time
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -75,6 +77,11 @@ class Revision(BaseModel):
 
 ROLES_OPERADOR = {"OPERADOR", "ADMIN"}
 
+# Reportes sin cuenta: se permiten para emergencias, pero con límite por dirección IP para frenar el spam
+ANONIMO = "anonimo"
+LIMITE_ANONIMOS = 5
+VENTANA_ANONIMOS = 600  # segundos
+
 
 class ErrorHttp(Exception):
     def __init__(self, estado: int, mensaje: str):
@@ -99,8 +106,27 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
         cabecera = request.headers.get("authorization", "")
         datos = verificar_token(cabecera[7:], secreto) if cabecera.startswith("Bearer ") else None
         if not datos or not datos.get("sub"):
-            raise ErrorHttp(401, "Inicia sesión para reportar")
+            raise ErrorHttp(401, "Inicia sesión para continuar")
         return datos
+
+    def usuario_opcional(request: Request) -> dict | None:
+        """Sin cabecera Authorization es un reporte anónimo; con una cabecera inválida o vencida, 401."""
+        return usuario(request) if request.headers.get("authorization") else None
+
+    recientes: dict[str, deque] = defaultdict(deque)
+
+    def limitar_anonimo(request: Request) -> None:
+        # Detrás de Nginx la IP real llega en X-Real-IP
+        ip = request.headers.get("x-real-ip") or (request.client.host if request.client else "desconocida")
+        ahora = time.monotonic()
+        cola = recientes[ip]
+        while cola and ahora - cola[0] > VENTANA_ANONIMOS:
+            cola.popleft()
+        if len(cola) >= LIMITE_ANONIMOS:
+            raise ErrorHttp(429, "Demasiados reportes sin cuenta desde esta conexión. Espera unos minutos o inicia sesión.")
+        cola.append(ahora)
+        if len(recientes) > 10_000:
+            recientes.clear()
 
     def operador(request: Request) -> dict:
         datos = usuario(request)
@@ -116,7 +142,8 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
     @app.post("/api/reportes/")
     @app.post("/api/reportes")
     async def crear(request: Request):
-        quien = usuario(request)
+        quien = usuario_opcional(request)
+        dueno = str(quien["sub"]) if quien else ANONIMO
         if int(request.headers.get("content-length") or 0) > LIMITE_CUERPO:
             raise ErrorHttp(413, "El reporte es demasiado grande")
         cuerpo = b""
@@ -133,17 +160,22 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
         # El mismo reporte puede llegar dos veces (reintentos o, más adelante, la red mesh): se responde el que ya está
         existente = almacen.buscar(r.id)
         if existente:
-            if almacen.dueno(r.id) != str(quien["sub"]):
+            if almacen.dueno(r.id) != dueno:
                 raise ErrorHttp(409, "Ese identificador de reporte ya existe")
             return JSONResponse({**existente, "lugar": validador.lugar(existente["cod_parroquia"])}, status_code=200)
 
         if not validador.existe_parroquia(r.cod_parroquia):
             raise ErrorHttp(422, "Parroquia desconocida")
 
+        if not quien:
+            limitar_anonimo(request)
         resultado = validador.validar(r.cod_parroquia, r.categoria, r.fecha_evento.date())
+        if not quien:
+            # Sin cuenta el modelo igual calcula la probabilidad, pero siempre decide un operador
+            resultado = {**resultado, "estado": "en_revision", "motivo": "sin_cuenta"}
         u = r.ubicacion
         almacen.guardar({
-            "id": r.id, "usuario_id": str(quien["sub"]), "usuario_nombre": quien.get("nombre"),
+            "id": r.id, "usuario_id": dueno, "usuario_nombre": quien.get("nombre") if quien else None,
             "categoria": r.categoria, "gravedad": r.gravedad, "afectaciones": r.afectaciones,
             "personas_en_peligro": r.personas_en_peligro, "cod_parroquia": r.cod_parroquia,
             "lat": u.lat if u else None, "lon": u.lon if u else None,
