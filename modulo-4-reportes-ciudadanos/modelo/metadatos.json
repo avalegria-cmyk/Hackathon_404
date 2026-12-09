@@ -1,0 +1,104 @@
+{
+  "modelo": "Random Forest",
+  "version": "1.0.0",
+  "pregunta": "probabilidad de que ocurra un evento de la categoría en la parroquia y el mes",
+  "fuente": "ECU 911, datos abiertos de incidentes, enero-octubre 2026",
+  "categorias": {
+    "inundacion": [
+      "Inundación",
+      "Por desborde de río",
+      "Inundaciones",
+      "Apoyo inundaciones y deslizamientos"
+    ],
+    "lluvia_fuerte": [
+      "Por lluvia",
+      "Lluvias intensas",
+      "Hidrometeorológico",
+      "Tormenta eléctrica",
+      "Vendaval",
+      "Vendaval / vientos fuertes",
+      "Caída de árboles"
+    ],
+    "deslizamiento": [
+      "Deslizamiento",
+      "Derrumbe / deslave",
+      "Derrumbes",
+      "Aluvión",
+      "Geológico",
+      "Geologico externo",
+      "Hundimiento",
+      "Hundimientos",
+      "Socavamiento",
+      "Subsidencia"
+    ],
+    "incendio_forestal": [
+      "Incendio Forestal",
+      "Forestal",
+      "Pasto, maleza, chaparral, llano seco, basura"
+    ]
+  },
+  "categorias_siempre_en_revision": [
+    "sismo",
+    "otro"
+  ],
+  "umbral_por_categoria": {
+    "inundacion": 0.4854,
+    "lluvia_fuerte": 0.6562,
+    "deslizamiento": 0.581,
+    "incendio_forestal": 0.786
+  },
+  "variables_numericas": [
+    "historial_parroquia",
+    "historial_canton",
+    "historial_provincia_mes",
+    "actividad_log",
+    "mes_sin",
+    "mes_cos"
+  ],
+  "variables_categoricas": [
+    "categoria",
+    "region",
+    "provincia"
+  ],
+  "region_por_provincia": {
+    "ESMERALDAS": "COSTA",
+    "MANABI": "COSTA",
+    "GUAYAS": "COSTA",
+    "SANTA ELENA": "COSTA",
+    "EL ORO": "COSTA",
+    "LOS RIOS": "COSTA",
+    "SANTO DOMINGO DE LOS TSACHILAS": "COSTA",
+    "CARCHI": "SIERRA",
+    "IMBABURA": "SIERRA",
+    "PICHINCHA": "SIERRA",
+    "COTOPAXI": "SIERRA",
+    "TUNGURAHUA": "SIERRA",
+    "BOLIVAR": "SIERRA",
+    "CHIMBORAZO": "SIERRA",
+    "CAÑAR": "SIERRA",
+    "AZUAY": "SIERRA",
+    "LOJA": "SIERRA",
+    "SUCUMBIOS": "AMAZONIA",
+    "NAPO": "AMAZONIA",
+    "ORELLANA": "AMAZONIA",
+    "PASTAZA": "AMAZONIA",
+    "MORONA SANTIAGO": "AMAZONIA",
+    "ZAMORA CHINCHIPE": "AMAZONIA",
+    "GALAPAGOS": "INSULAR"
+  },
+  "metricas_prueba_ago_oct": {
+    "PR-AUC": 0.6588,
+    "ROC-AUC": 0.9129,
+    "F1": 0.5812,
+    "Precisión": 0.6409,
+    "Recall": 0.5317,
+    "Exactitud balanceada": 0.748
+  },
+  "filas_entrenamiento_final": 41400,
+  "versiones": {
+    "scikit-learn": "1.9.0",
+    "xgboost": "3.2.0",
+    "pandas": "3.0.3",
+    "numpy": "2.1.3"
+  }
+}

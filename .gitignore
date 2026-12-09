@@ -7,3 +7,7 @@ iniciar_reto.sh
 .claude/
 !.env.example
 *.local.md
+
+# Datos crudos de entrenamiento (ECU 911): no se suben, solo el modelo entrenado
+modulo-4-reportes-ciudadanos/datos-entrenamiento/
+.ipynb_checkpoints/
