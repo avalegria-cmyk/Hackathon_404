@@ -1,4 +1,4 @@
-import { CircleCheck, Clock, Plus, RefreshCw, Trash2, TriangleAlert, WifiOff } from 'lucide-react';
+import { CircleCheck, CircleX, Clock, Plus, RefreshCw, ShieldCheck, Trash2, TriangleAlert, WifiOff } from 'lucide-react';
 import { GRAVEDADES, buscarCategoria } from './catalogo.js';
 import { borrarReporte, sincronizar } from './cola.js';
 
@@ -7,9 +7,14 @@ const ESTADOS = {
   en_revision: { nombre: 'En revisión', Icono: Clock, clase: 'revision' },
   pendiente: { nombre: 'Pendiente de envío', Icono: WifiOff, clase: 'pendiente' },
   error: { nombre: 'No se pudo enviar', Icono: TriangleAlert, clase: 'error' },
+  confirmado: { nombre: 'Confirmado', Icono: ShieldCheck, clase: 'probable' },
+  descartado: { nombre: 'Descartado', Icono: CircleX, clase: 'gris' },
 };
 
-const estadoDe = ({ envio }) => (envio.estado === 'enviado' ? ESTADOS[envio.validacion] ?? ESTADOS.en_revision : ESTADOS[envio.estado]);
+const estadoDe = ({ envio }) => {
+  if (envio.revision) return ESTADOS[envio.revision];
+  return envio.estado === 'enviado' ? ESTADOS[envio.validacion] ?? ESTADOS.en_revision : ESTADOS[envio.estado];
+};
 
 const fecha = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
 

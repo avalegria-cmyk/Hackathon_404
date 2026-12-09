@@ -62,6 +62,20 @@ class ReporteEntrada(BaseModel):
         return valor
 
 
+class Revision(BaseModel):
+    decision: Literal["confirmado", "descartado"]
+    nota: str | None = Field(default=None, max_length=200)
+
+    @field_validator("nota")
+    @classmethod
+    def limpiar(cls, valor):
+        valor = (valor or "").strip()
+        return valor or None
+
+
+ROLES_OPERADOR = {"OPERADOR", "ADMIN"}
+
+
 class ErrorHttp(Exception):
     def __init__(self, estado: int, mensaje: str):
         self.estado, self.mensaje = estado, mensaje
@@ -86,6 +100,12 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
         datos = verificar_token(cabecera[7:], secreto) if cabecera.startswith("Bearer ") else None
         if not datos or not datos.get("sub"):
             raise ErrorHttp(401, "Inicia sesión para reportar")
+        return datos
+
+    def operador(request: Request) -> dict:
+        datos = usuario(request)
+        if datos.get("rol") not in ROLES_OPERADOR:
+            raise ErrorHttp(403, "Solo los operadores pueden revisar reportes")
         return datos
 
     @app.get("/api/reportes/salud")
@@ -138,5 +158,24 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
     @app.get("/api/reportes/mios")
     def mios(request: Request):
         return {"reportes": almacen.de_usuario(str(usuario(request)["sub"]))}
+
+    # ---- Panel del operador ----
+    @app.get("/api/reportes/revision")
+    def pendientes(request: Request, estado: Literal["en_revision", "probable", "todos"] = "todos",
+                   revisados: bool = False):
+        operador(request)
+        reportes = almacen.para_revision(None if estado == "todos" else estado, revisados)
+        return {"reportes": [{**r, "lugar": validador.lugar(r["cod_parroquia"])} for r in reportes]}
+
+    @app.patch("/api/reportes/{id_}/revision")
+    async def revisar(id_: str, request: Request):
+        quien = operador(request)
+        try:
+            r = Revision.model_validate_json(await request.body())
+        except ValidationError:
+            raise ErrorHttp(422, "La decisión debe ser confirmado o descartado") from None
+        if not almacen.revisar(id_, r.decision, str(quien["sub"]), r.nota):
+            raise ErrorHttp(404, "Reporte no encontrado")
+        return {**almacen.buscar(id_), "lugar": validador.lugar(almacen.buscar(id_)["cod_parroquia"])}
 
     return app

@@ -97,8 +97,27 @@ export const sincronizar = async () => {
       // eslint-disable-next-line no-await-in-loop
       await procesar(reporte);
     }
+    await traerRevisiones();
   } finally {
     sincronizando = false;
+  }
+};
+
+// Trae del servicio si un operador ya confirmó o descartó los reportes enviados
+const traerRevisiones = async () => {
+  const sesion = leerSesion();
+  if (!sesion || !leerReportes().some((r) => r.envio.estado === 'enviado' && !r.envio.revision)) return;
+  try {
+    const respuesta = await fetch(`${API_URL}/api/reportes/mios`, { headers: { Authorization: `Bearer ${sesion.token}` } });
+    if (!respuesta.ok) return;
+    const { reportes } = await respuesta.json();
+    const revisados = new Map(reportes.filter((r) => r.revision).map((r) => [r.id, r]));
+    if (!revisados.size) return;
+    guardar(leerReportes().map((r) => (revisados.has(r.id) && !r.envio.revision
+      ? { ...r, envio: { ...r.envio, revision: revisados.get(r.id).revision, nota_revision: revisados.get(r.id).nota_revision } }
+      : r)));
+  } catch {
+    // sin conexión: se intenta la próxima vez
   }
 };
 
