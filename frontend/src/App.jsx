@@ -4,6 +4,7 @@ import Icon from './components/Icon.jsx';
 import Marca from './components/Marca.jsx';
 import PantallaCarga from './components/PantallaCarga.jsx';
 import { MODULOS } from './modulos.js';
+import Reportes from './modulos/reportes/Reportes.jsx';
 import Inicio from './pages/Inicio.jsx';
 import Modulo from './pages/Modulo.jsx';
 import Resumen from './pages/Resumen.jsx';
@@ -120,9 +121,9 @@ export default function App() {
         </header>
 
         <div className="page-content" key={actual.id}>
-          {actual.modulo
-            ? <Modulo modulo={actual.modulo} />
-            : <Resumen nombre={nombre} alAbrir={setSeccion} />}
+          {!actual.modulo && <Resumen nombre={nombre} alAbrir={setSeccion} />}
+          {actual.id === 'reportes' && <Reportes modulo={actual.modulo} />}
+          {actual.modulo && actual.id !== 'reportes' && <Modulo modulo={actual.modulo} />}
         </div>
         <footer className="page-footer"><span>Alerta Temprana · Microservicios</span><span>Hackathon 404</span></footer>
       </main>
