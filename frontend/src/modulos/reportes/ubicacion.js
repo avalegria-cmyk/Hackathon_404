@@ -40,6 +40,7 @@ export const leerGps = () => new Promise((resolver, rechazar) => {
     (error) => rechazar(new Error(error.code === error.PERMISSION_DENIED
       ? 'No diste permiso para usar tu ubicación. Elige la parroquia abajo.'
       : 'No se pudo obtener tu ubicación. Elige la parroquia abajo.')),
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    // Sin internet el celular usa solo los satélites y la primera lectura puede tardar: se le dan 30 s
+    { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 },
   );
 });
