@@ -55,7 +55,7 @@ REPORTES_URL=http://localhost:4004 .venv/bin/uvicorn servicio.servidor:app --por
 
 - Las rutas protegidas reciben el token del servicio de autenticación en la cabecera `Authorization: Bearer <token>`.
 - No subas contraseñas, tokens ni archivos `.env`: usa un `.env.example` con valores de ejemplo.
-- En el frontend, tu módulo ya tiene su enlace en el menú y hoy muestra una pantalla "en construcción" (`frontend/src/pages/Modulo.jsx`). Cuando tengas la tuya, crea tu componente y conéctalo en `frontend/src/App.jsx`.
+- En el frontend, la pantalla está en `frontend/src/modulos/alertas/` (mapa con Leaflet y OpenStreetMap). Se abre desde el menú y también sin cuenta desde la página de inicio.
 
 ## Docker
 
