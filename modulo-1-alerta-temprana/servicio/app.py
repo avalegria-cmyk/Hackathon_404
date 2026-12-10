@@ -3,7 +3,7 @@ from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse, Response
 
 from .estado import Estado
-from .riesgo import AVISOS, NIVELES
+from .riesgo import AVISOS, NIVELES, nivel_personal
 
 
 class ErrorHttp(Exception):
@@ -58,13 +58,18 @@ def crear_app(estado: Estado) -> FastAPI:
         c = datos["cuencas"][cid]
         arriba = [{"cuenca": str(a), "nivel": datos["cuencas"][str(a)]["nivel"]}
                   for a in estado.cuencas[cid]["aguas_arriba"] if datos["cuencas"][str(a)]["nivel"] != "bajo"]
+        rio = estado.rio_cercano(lat, lon)
+        nivel_rio = datos["cuencas"][rio["cuenca"]]["nivel"] if rio and rio["cuenca"] in datos["cuencas"] else None
+        nivel, motivo_rio = nivel_personal(c["nivel"], nivel_rio, rio["km"] if rio else None)
         return {
             "cuenca": cid,
             "parroquias": estado.cuencas[cid]["parroquias"],
             "centro": estado.cuencas[cid]["centro"],
-            "nivel": c["nivel"],
-            "aviso": AVISOS[c["nivel"]],
-            "motivos": c["motivos"],
+            "nivel": nivel,
+            "nivel_cuenca": c["nivel"],
+            "aviso": AVISOS[nivel],
+            "motivos": [motivo_rio, *c["motivos"]],
+            "rio_cercano": {**rio, "nivel": nivel_rio} if rio else None,
             "datos": {k: v for k, v in c.items() if k not in ("motivos", "nivel", "nivel_propio", "cuencas_arriba_en_alto")},
             "aguas_arriba_en_riesgo": arriba,
             "fuentes": datos["fuentes"],

@@ -26,6 +26,10 @@ class Estado:
         self._ids = [str(f["properties"]["id"]) for f in poligonos]
         self._formas = [shape(f["geometry"]) for f in poligonos]
         self._arbol = STRtree(self._formas)
+        rios = json.loads((carpeta_capas / "rios_cercania.geojson").read_bytes())["features"]
+        self._rios = [shape(f["geometry"]) for f in rios]
+        self._rios_info = [(str(f["properties"]["cuenca"]), f["properties"]["orden"]) for f in rios]
+        self._arbol_rios = STRtree(self._rios)
         self._orden = list(self.cuencas)
         self.buscar = buscar or {"lluvia": fuentes.lluvia, "caudal": fuentes.caudal, "reportes": fuentes.reportes}
         self._datos = {"lluvia": {}, "caudal": {}, "reportes": []}
@@ -41,6 +45,15 @@ class Estado:
             if self._formas[i].contains(punto):
                 return self._ids[i]
         return None
+
+    def rio_cercano(self, lat: float, lon: float) -> dict | None:
+        """Tramo de río (orden 3 o más) más cercano: su cuenca, su orden y la distancia en km."""
+        indice, distancia = self._arbol_rios.query_nearest(Point(lon, lat), return_distance=True, max_distance=0.5)
+        if not len(indice):
+            return None
+        cuenca, orden = self._rios_info[int(indice[0])]
+        # Cerca del ecuador un grado mide ~111 km en ambos ejes; basta para comparar con umbrales de 1 y 2 km
+        return {"cuenca": cuenca, "orden": orden, "km": round(float(distancia[0]) * 111.2, 2)}
 
     def _refrescar(self, fuente: str) -> bool:
         if time.monotonic() < self._proximo[fuente]:
