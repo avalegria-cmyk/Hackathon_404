@@ -15,3 +15,9 @@ modulo-4-reportes-ciudadanos/entrenamiento/.venv/
 modulo-4-reportes-ciudadanos/.venv/
 modulo-4-reportes-ciudadanos/datos/
 .pytest_cache/
+
+# Módulo 1: datos crudos (HydroSHEDS, lluvia, eventos); solo se sube lo procesado
+modulo-1-alerta-temprana/datos-entrenamiento/
+modulo-1-alerta-temprana/.venv/
+modulo-1-alerta-temprana/datos/
+modulo-1-alerta-temprana/entrenamiento/.venv/
