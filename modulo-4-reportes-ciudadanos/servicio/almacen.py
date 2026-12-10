@@ -98,6 +98,16 @@ class Almacen:
         return [{**self._publica(f), "foto": f["foto"], "usuario_nombre": f["usuario_nombre"],
                  "lat": f["lat"], "lon": f["lon"], "precision_m": f["precision_m"]} for f in filas]
 
+    def para_mapa(self, desde: str, limite: int = 500) -> list[dict]:
+        """Reportes recientes para el mapa público: sin nombre, foto, nota ni descripción. Omite los descartados."""
+        with self._lock:
+            filas = self._db.execute(
+                """SELECT id, categoria, gravedad, personas_en_peligro, cod_parroquia, lat, lon, localidad,
+                          recibido_en, estado, revision FROM reportes
+                   WHERE recibido_en >= ? AND (revision IS NULL OR revision != 'descartado')
+                   ORDER BY recibido_en DESC LIMIT ?""", (desde, limite)).fetchall()
+        return [dict(f) for f in filas]
+
     def revisar(self, id_: str, decision: str, por: str, nota: str | None) -> bool:
         with self._lock, self._db:
             cambio = self._db.execute(

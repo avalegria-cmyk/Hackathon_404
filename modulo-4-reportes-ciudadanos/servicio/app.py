@@ -4,7 +4,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
@@ -190,6 +190,25 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
     @app.get("/api/reportes/mios")
     def mios(request: Request):
         return {"reportes": almacen.de_usuario(str(usuario(request)["sub"]))}
+
+    # ---- Mapa de alerta temprana (módulo 1): público y sin datos personales ----
+    @app.get("/api/reportes/mapa")
+    def mapa(horas: int = Query(48, ge=1, le=168)):
+        desde = (datetime.now(timezone.utc) - timedelta(hours=horas)).strftime("%Y-%m-%dT%H:%M:%S")
+        salida = []
+        for r in almacen.para_mapa(desde):
+            lugar = validador.lugar(r["cod_parroquia"])
+            p = validador.parroquias.loc[r["cod_parroquia"]]
+            # Con GPS que coincide con la parroquia se usa el punto redondeado a ~100 m; si no, el centro de la parroquia
+            if r["localidad"] == "confirmada" and r["lat"] is not None:
+                lat, lon, aproximada = round(r["lat"], 3), round(r["lon"], 3), False
+            else:
+                lat, lon, aproximada = round(float(p["lat"]), 4), round(float(p["lon"]), 4), True
+            salida.append({"id": r["id"], "categoria": r["categoria"], "gravedad": r["gravedad"],
+                           "personas_en_peligro": bool(r["personas_en_peligro"]), "estado": r["estado"],
+                           "revision": r["revision"], "recibido_en": r["recibido_en"], "lat": lat, "lon": lon,
+                           "ubicacion_aproximada": aproximada, "lugar": lugar})
+        return {"horas": horas, "reportes": salida}
 
     # ---- Panel del operador ----
     @app.get("/api/reportes/revision")

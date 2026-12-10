@@ -195,3 +195,21 @@ def test_limite_de_reportes_sin_cuenta(cliente):
     assert estados == [201] * 5 + [429]
     assert cliente.post("/api/reportes/", json=reporte(), headers={"X-Real-IP": "10.0.0.10"}).status_code == 201
     assert cliente.post("/api/reportes/", json=reporte(), headers=token()).status_code == 201  # con cuenta no hay límite
+
+
+def test_mapa_publico_sin_datos_personales(cliente):
+    con_gps = cliente.post("/api/reportes/", json=reporte(), headers=token(sub="7")).json()
+    sin_gps = cliente.post("/api/reportes/", json=reporte(ubicacion=None), headers=token(sub="7")).json()
+    descartado = cliente.post("/api/reportes/", json=reporte(), headers=token(sub="7")).json()
+    cliente.patch(f"/api/reportes/{descartado['id']}/revision", json={"decision": "descartado"}, headers=token(rol="OPERADOR"))
+
+    r = cliente.get("/api/reportes/mapa")  # sin token: el mapa es público
+    assert r.status_code == 200
+    por_id = {x["id"]: x for x in r.json()["reportes"]}
+    assert descartado["id"] not in por_id
+    a, b = por_id[con_gps["id"]], por_id[sin_gps["id"]]
+    assert (a["lat"], a["lon"], a["ubicacion_aproximada"]) == (-0.01, -79.38, False)
+    assert b["ubicacion_aproximada"] is True and b["lugar"]["parroquia"]
+    for campo in ("usuario_id", "usuario_nombre", "foto", "descripcion", "nota_revision", "precision_m"):
+        assert campo not in a
+    assert cliente.get("/api/reportes/mapa?horas=500").status_code == 422
