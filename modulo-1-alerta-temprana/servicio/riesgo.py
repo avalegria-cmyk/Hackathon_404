@@ -107,6 +107,31 @@ def calcular(cuencas: dict, lluvias: dict, caudales: dict, reportes_por_cuenca: 
     return resultado
 
 
+# Riesgo de la persona según qué tan cerca está del río principal más cercano (km)
+RIO_CERCA = 1.0
+RIO_MEDIO = 2.0
+
+
+def _bajar(nivel: str, pasos: int) -> str:
+    return NIVELES[max(0, NIVELES.index(nivel) - pasos)]
+
+
+def nivel_personal(nivel_cuenca: str, nivel_rio: str | None, km: float | None) -> tuple[str, str | None]:
+    """Una crecida afecta a quien vive cerca del río. Lejos de él solo queda el riesgo por lluvia local (quebradas).
+
+    - A 1 km o menos del río: cuenta todo el riesgo del río y de la propia cuenca.
+    - Entre 1 y 2 km: ambos bajan un nivel.
+    - A más de 2 km: el río ya no cuenta y la cuenca baja un nivel.
+    """
+    if km is None or nivel_rio is None:
+        return _bajar(nivel_cuenca, 1), "No hay un río cerca de tu ubicación"
+    pasos = 0 if km <= RIO_CERCA else 1
+    if km > RIO_MEDIO:
+        return _bajar(nivel_cuenca, 1), f"El río más cercano está a {km:.1f} km: una crecida no debería llegar hasta ti"
+    nivel = max(_bajar(nivel_rio, pasos), _bajar(nivel_cuenca, pasos), key=NIVELES.index)
+    return nivel, f"Estás a {km:.1f} km de un río cuya cuenca está en riesgo {nivel_rio}"
+
+
 AVISOS = {
     "alto": "Riesgo ALTO de crecida en tu zona. Aléjate de ríos y quebradas, ten lista tu mochila y ubica tu punto seguro.",
     "medio": "Riesgo MEDIO de crecida. Mantente atento a los avisos y evita cruzar ríos o quebradas.",

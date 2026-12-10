@@ -115,3 +115,21 @@ def test_fuente_caida_no_tumba_el_mapa():
     estado.buscar["caudal"] = lambda p: llamadas.append(1) or []
     c.get("/api/alertas/riesgo")
     assert not llamadas  # espera un minuto antes de reintentar
+
+
+def test_riesgo_personal_segun_distancia_al_rio():
+    assert riesgo.nivel_personal("medio", "alto", 0.5)[0] == "alto"   # junto a un río en crecida
+    assert riesgo.nivel_personal("medio", "alto", 1.5)[0] == "medio"  # entre 1 y 2 km baja un nivel
+    assert riesgo.nivel_personal("medio", "alto", 4.0)[0] == "bajo"   # lejos: el río ya no cuenta
+    assert riesgo.nivel_personal("alto", "bajo", 4.0)[0] == "medio"   # lluvia fuerte local: cuidado con quebradas
+    assert riesgo.nivel_personal("alto", None, None)[0] == "medio"
+
+
+def test_mi_zona_lejos_del_rio_baja_el_riesgo():
+    c, estado = cliente(lluvia_mm=70)  # todo en riesgo alto por lluvia
+    lat, lon = -0.3553, -79.2928  # Luz de América (Santo Domingo)
+    rio = estado.rio_cercano(lat, lon)
+    r = c.get("/api/alertas/mi-zona", params={"lat": lat, "lon": lon}).json()
+    assert r["nivel_cuenca"] == "alto" and r["rio_cercano"]["km"] == rio["km"]
+    assert r["nivel"] == ("alto" if rio["km"] <= 1 else "medio")
+    assert "río" in r["motivos"][0]

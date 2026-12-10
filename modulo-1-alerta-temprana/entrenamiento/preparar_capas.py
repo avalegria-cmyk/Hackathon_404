@@ -9,6 +9,7 @@ Entrada (datos-entrenamiento/, ignorada por git):
 Salida (capas/, sí se sube):
   cuencas.geojson   polígonos simplificados de las cuencas de Ecuador
   rios.geojson      ríos principales (orden de Strahler >= 4) con la cuenca a la que pertenecen
+  rios_cercania.geojson  ríos de orden >= 3 (no se dibujan): para medir qué tan cerca del río está una persona
   cuencas.json      por cuenca: centro, punto de salida del río principal, área, cuencas aguas arriba y parroquias
 
 Uso: entrenamiento/.venv/bin/python entrenamiento/preparar_capas.py   (desde modulo-1-alerta-temprana)
@@ -25,6 +26,7 @@ CRUDOS = RAIZ / "datos-entrenamiento" / "hydrosheds"
 MOD4 = RAIZ.parent / "modulo-4-reportes-ciudadanos"
 SALIDA = RAIZ / "capas"
 CAJA = (-81.5, -5.3, -74.8, 1.9)  # Ecuador continental con margen para cuencas que vienen de Colombia y Perú
+ORDEN_CERCANIA = 3  # ríos que cuentan para la distancia de una persona al río
 ORDEN_MINIMO = 4  # ríos que se dibujan; el punto de caudal usa todos los tramos
 TOLERANCIA = 0.004  # grados (~400 m) para simplificar las líneas
 
@@ -64,6 +66,7 @@ def main():
     todos["cuenca"] = gpd.sjoin(medio, cuencas[["id", "geometry"]], predicate="within")["id"].reindex(todos.index)
     todos = todos[todos["cuenca"].isin(en_ecuador)].copy()
     rios = todos[todos["ORD_STRA"] >= ORDEN_MINIMO].copy()
+    cercania = todos[todos["ORD_STRA"] >= ORDEN_CERCANIA].copy()
 
     # Punto de salida de cada cuenca: el final del tramo con más área drenada (donde se mide el caudal)
     salida = {}
@@ -97,11 +100,15 @@ def main():
     rios = rios.rename(columns={"HYRIV_ID": "id", "ORD_STRA": "orden"})
     rios["cuenca"] = rios["cuenca"].astype("int64")
     rios[["id", "orden", "cuenca", "geometry"]].to_file(SALIDA / "rios.geojson", driver="GeoJSON", COORDINATE_PRECISION=4)
+    cercania["geometry"] = cercania.geometry.simplify(TOLERANCIA)
+    cercania = cercania.rename(columns={"HYRIV_ID": "id", "ORD_STRA": "orden"})
+    cercania["cuenca"] = cercania["cuenca"].astype("int64")
+    cercania[["orden", "cuenca", "geometry"]].to_file(SALIDA / "rios_cercania.geojson", driver="GeoJSON", COORDINATE_PRECISION=4)
     (SALIDA / "cuencas.json").write_text(json.dumps(detalle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     sin_salida = sum(1 for d in detalle.values() if not d["salida"])
     print(f"{len(ec)} cuencas en Ecuador ({sin_salida} sin río principal), {len(rios)} tramos de río")
-    for f in ("cuencas.geojson", "rios.geojson", "cuencas.json"):
+    for f in ("cuencas.geojson", "rios.geojson", "rios_cercania.geojson", "cuencas.json"):
         print(f, round((SALIDA / f).stat().st_size / 1e6, 2), "MB")
 
 
