@@ -1,0 +1,5 @@
+# Dependencias del microservicio (las del notebook están en entrenamiento/requirements.txt)
+fastapi==0.128.0
+uvicorn==0.40.0
+shapely==2.1.2
+certifi==2026.11.20
