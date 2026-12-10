@@ -7,6 +7,12 @@ import { MODULOS } from './modulos.js';
 import Inicio from './pages/Inicio.jsx';
 import Modulo from './pages/Modulo.jsx';
 import Resumen from './pages/Resumen.jsx';
+import TramitesModulo from './modulos/tramites/TramitesModulo.jsx';
+
+// Pantalla real de cada módulo; los que no están aquí muestran "en construcción"
+const PAGINAS = {
+  tramites: TramitesModulo,
+};
 
 const ESPERA_CARGA = 1400; // la pantalla de carga se ve al menos este tiempo (ms)
 const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
@@ -66,6 +72,7 @@ export default function App() {
 
   const actual = SECCIONES.find((s) => s.id === seccion) ?? SECCIONES[0];
   const inicial = nombre.slice(0, 1).toUpperCase();
+  const Pagina = actual.modulo ? PAGINAS[actual.modulo.id] ?? Modulo : null;
 
   return (
     <div className="app-shell">
@@ -120,8 +127,8 @@ export default function App() {
         </header>
 
         <div className="page-content" key={actual.id}>
-          {actual.modulo
-            ? <Modulo modulo={actual.modulo} />
+          {Pagina
+            ? <Pagina modulo={actual.modulo} />
             : <Resumen nombre={nombre} alAbrir={setSeccion} />}
         </div>
         <footer className="page-footer"><span>Alerta Temprana · Microservicios</span><span>Hackathon 404</span></footer>
