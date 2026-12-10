@@ -43,7 +43,10 @@ def crear_app(estado: Estado) -> FastAPI:
         """Nivel de riesgo de cada cuenca, las fuentes usadas y los reportes ciudadanos recientes."""
         datos = estado.riesgo()
         resumen = {n: sum(1 for c in datos["cuencas"].values() if c["nivel"] == n) for n in NIVELES}
-        return {**datos, "resumen": resumen}
+        # Cada cuenca lleva los códigos de sus parroquias para mostrar nombres de lugares en el mapa
+        cuencas = {cid: {**c, "parroquias": estado.cuencas[cid]["parroquias"],
+                         "centro": estado.cuencas[cid]["centro"]} for cid, c in datos["cuencas"].items()}
+        return {**datos, "cuencas": cuencas, "resumen": resumen}
 
     @app.get("/api/alertas/mi-zona")
     def mi_zona(lat: float = Query(ge=-6, le=2.5), lon: float = Query(ge=-82, le=-74)):
@@ -57,6 +60,8 @@ def crear_app(estado: Estado) -> FastAPI:
                   for a in estado.cuencas[cid]["aguas_arriba"] if datos["cuencas"][str(a)]["nivel"] != "bajo"]
         return {
             "cuenca": cid,
+            "parroquias": estado.cuencas[cid]["parroquias"],
+            "centro": estado.cuencas[cid]["centro"],
             "nivel": c["nivel"],
             "aviso": AVISOS[c["nivel"]],
             "motivos": c["motivos"],
