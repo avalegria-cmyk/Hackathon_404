@@ -52,6 +52,11 @@ p.alertas-error.surface { margin-bottom: 12px; padding: 12px 16px; }
 .alertas-lista strong { display: block; font-size: 12.5px; font-weight: 650; }
 .alertas-lista small { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; color: #7a8d97; font-size: 11px; }
 .zona-nivel { width: 9px; height: 9px; flex: 0 0 auto; margin-top: 4px; border-radius: 50%; }
+.alertas-buscar { display: flex; align-items: center; gap: 7px; margin: 0 4px 8px; padding: 0 10px; color: #7a8d97; border: 1px solid #dbe6eb; border-radius: 10px; background: #f8fbfc; }
+.alertas-buscar:focus-within { border-color: #4f93b5; background: #fff; }
+.alertas-buscar input { flex: 1; min-width: 0; height: 38px; color: #294653; border: 0; outline: 0; background: none; font-size: 13px; }
+.alertas-buscar input::-webkit-search-cancel-button { display: none; }
+.alertas-lista .alertas-buscar button { width: auto; padding: 4px; color: #7a8d97; }
 .alertas-vacio { margin: 6px; color: #7a8d97; font-size: 13px; }
 
 .alertas-fuentes { margin: 10px 2px 0; color: #9aabb4; font-size: 10.5px; }

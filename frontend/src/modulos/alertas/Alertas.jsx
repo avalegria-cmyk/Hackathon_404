@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CloudRain, Crosshair, LoaderCircle, MapPin, RefreshCw, Siren, Waves } from 'lucide-react';
+import { CloudRain, Crosshair, LoaderCircle, MapPin, RefreshCw, Search, Siren, Waves, X } from 'lucide-react';
 import { api } from '../../api.js';
 import Encabezado from '../../components/Encabezado.jsx';
-import { leerGps } from '../reportes/ubicacion.js';
+import { PARROQUIAS, leerGps } from '../reportes/ubicacion.js';
 import MapaRiesgo from './MapaRiesgo.jsx';
 import { NIVEL, nombreZona } from './zonas.js';
 import './alertas.css';
 
 const REFRESCAR_CADA = 2 * 60 * 1000; // el servicio recalcula cada 2 minutos
 const FUENTES = { lluvia: 'Lluvia', caudal: 'Caudal de ríos', reportes: 'Reportes ciudadanos' };
+
+// Comparación sin tildes ni mayúsculas: "luz de amer" encuentra "Luz de América"
+const normalizar = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const ZOOM_CERCA = 13; // se ven las calles y el río más cercano
 
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }) : '—');
 
@@ -22,6 +26,7 @@ export default function Alertas({ modulo }) {
   const [buscando, setBuscando] = useState(false);
   const [errorGps, setErrorGps] = useState('');
   const [enfocar, setEnfocar] = useState(null);
+  const [busqueda, setBusqueda] = useState('');
 
   const cargarRiesgo = useCallback(() => api('/alertas/riesgo').then(
     (datos) => { setRiesgo(datos); setError(''); },
@@ -50,7 +55,7 @@ export default function Alertas({ modulo }) {
     try {
       const gps = await leerGps();
       setUbicacion({ ...gps, origen: 'GPS de este dispositivo' });
-      setEnfocar({ lat: gps.lat, lon: gps.lon, zoom: 10 });
+      setEnfocar({ lat: gps.lat, lon: gps.lon, zoom: ZOOM_CERCA });
     } catch (e) {
       setErrorGps(e.message.replace(' Elige la parroquia abajo.', ''));
     } finally {
@@ -64,6 +69,29 @@ export default function Alertas({ modulo }) {
       .filter(([, c]) => c.nivel !== 'bajo')
       .sort(([, a], [, b]) => (a.nivel === b.nivel ? (b.lluvia_arriba_mm ?? 0) - (a.lluvia_arriba_mm ?? 0) : a.nivel === 'alto' ? -1 : 1));
   }, [riesgo]);
+
+  // Buscador: localidades (parroquias) que coinciden mientras se escribe, con el nivel de su cuenca
+  const cuencaDeParroquia = useMemo(() => {
+    const mapa = {};
+    Object.entries(riesgo?.cuencas ?? {}).forEach(([cid, c]) => c.parroquias.forEach((cod) => { mapa[cod] = c; }));
+    return mapa;
+  }, [riesgo]);
+  const coincidencias = useMemo(() => {
+    const q = normalizar(busqueda.trim());
+    if (q.length < 2) return [];
+    return PARROQUIAS
+      .filter((p) => normalizar(`${p.parroquia} ${p.canton}`).includes(q))
+      .sort((a, b) => normalizar(a.parroquia).indexOf(q) - normalizar(b.parroquia).indexOf(q))
+      .slice(0, 20);
+  }, [busqueda]);
+
+  // Al elegir una localidad se revisa el riesgo en ese punto, igual que con el GPS
+  const verLocalidad = (p) => {
+    setUbicacion({ lat: p.lat, lon: p.lon, precision: null, origen: `búsqueda de ${p.parroquia} (${p.canton})` });
+    setMiZona(null);
+    setEnfocar({ lat: p.lat, lon: p.lon, zoom: ZOOM_CERCA, cod: p.cod });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const verZona = (cid) => {
     const f = capas?.cuencas.features.find((x) => String(x.properties.id) === cid);
@@ -104,7 +132,7 @@ export default function Alertas({ modulo }) {
               <p className="mi-zona-nivel">{NIVEL[miZona.nivel].nombre} · {nombreZona(miZona.parroquias, miZona.centro)}</p>
               <h2>{miZona.aviso}</h2>
               {miZona.motivos.length > 0 && <ul className="mi-zona-motivos">{miZona.motivos.map((m) => <li key={m}>{m}</li>)}</ul>}
-              <p className="mi-zona-origen">Ubicación: {ubicacion.origen} (±{ubicacion.precision} m)</p>
+              <p className="mi-zona-origen">Ubicación: {ubicacion.origen}{ubicacion.precision != null && ` (±${ubicacion.precision} m)`}</p>
             </div>
             <button type="button" className="button button-secondary" onClick={ubicarme} disabled={buscando}>
               <RefreshCw size={16} aria-hidden="true" /> Actualizar
@@ -141,6 +169,32 @@ export default function Alertas({ modulo }) {
 
         <aside className="alertas-lista surface" aria-label="Zonas en riesgo">
           <h2>Zonas en riesgo</h2>
+          <label className="alertas-buscar">
+            <Search size={15} aria-hidden="true" />
+            <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Busca tu parroquia o cantón" aria-label="Buscar localidad" />
+            {busqueda && <button type="button" onClick={() => setBusqueda('')} aria-label="Borrar búsqueda"><X size={14} /></button>}
+          </label>
+          {busqueda.trim().length >= 2 ? (
+            <ul>
+              {!coincidencias.length && <li className="alertas-vacio">No encontramos «{busqueda}».</li>}
+              {coincidencias.map((p) => {
+                const nivel = cuencaDeParroquia[p.cod]?.nivel ?? 'bajo';
+                return (
+                  <li key={p.cod}>
+                    <button type="button" onClick={() => verLocalidad(p)} className={enfocar?.cod === p.cod ? 'activa' : ''}>
+                      <span className="zona-nivel" style={{ background: NIVEL[nivel].color }} />
+                      <span>
+                        <strong>{p.parroquia}</strong>
+                        <small>{p.canton}, {p.provincia} · zona en {NIVEL[nivel].nombre.toLowerCase()}</small>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+          <>
           {!riesgo && <p className="alertas-vacio">Calculando…</p>}
           {riesgo && !enRiesgo.length && <p className="alertas-vacio">No hay zonas en riesgo ahora.</p>}
           <ul>
@@ -160,6 +214,8 @@ export default function Alertas({ modulo }) {
               </li>
             ))}
           </ul>
+          </>
+          )}
         </aside>
       </div>
 
