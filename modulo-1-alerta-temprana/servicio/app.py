@@ -1,0 +1,68 @@
+"""Rutas del microservicio de alerta temprana (módulo 1). Las alertas son públicas: no piden cuenta."""
+from fastapi import FastAPI, Query, Request
+from fastapi.responses import JSONResponse, Response
+
+from .estado import Estado
+from .riesgo import AVISOS, NIVELES
+
+
+class ErrorHttp(Exception):
+    def __init__(self, estado: int, mensaje: str):
+        self.estado, self.mensaje = estado, mensaje
+
+
+def crear_app(estado: Estado) -> FastAPI:
+    app = FastAPI(title="Alerta temprana", docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
+
+    @app.exception_handler(ErrorHttp)
+    async def _error(_, e: ErrorHttp):
+        return JSONResponse({"mensaje": e.mensaje}, status_code=e.estado)
+
+    @app.middleware("http")
+    async def _cabeceras(request: Request, siguiente):
+        respuesta = await siguiente(request)
+        respuesta.headers.setdefault("Cache-Control", "no-store")
+        respuesta.headers["X-Content-Type-Options"] = "nosniff"
+        return respuesta
+
+    @app.get("/api/alertas/salud")
+    def salud():
+        return {"estado": "ok", "servicio": "alertas", "cuencas": len(estado.cuencas)}
+
+    # Capas fijas del mapa: el navegador las guarda un día
+    @app.get("/api/alertas/capas/cuencas")
+    def capas_cuencas():
+        return Response(estado.geo_cuencas, media_type="application/geo+json", headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.get("/api/alertas/capas/rios")
+    def capas_rios():
+        return Response(estado.geo_rios, media_type="application/geo+json", headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.get("/api/alertas/riesgo")
+    def riesgo_actual():
+        """Nivel de riesgo de cada cuenca, las fuentes usadas y los reportes ciudadanos recientes."""
+        datos = estado.riesgo()
+        resumen = {n: sum(1 for c in datos["cuencas"].values() if c["nivel"] == n) for n in NIVELES}
+        return {**datos, "resumen": resumen}
+
+    @app.get("/api/alertas/mi-zona")
+    def mi_zona(lat: float = Query(ge=-6, le=2.5), lon: float = Query(ge=-82, le=-74)):
+        """Riesgo en la cuenca donde está la persona (GPS del ESP32, del celular o del navegador)."""
+        cid = estado.cuenca_de(lat, lon)
+        if not cid:
+            raise ErrorHttp(404, "Tu ubicación no está dentro de una cuenca de Ecuador continental")
+        datos = estado.riesgo()
+        c = datos["cuencas"][cid]
+        arriba = [{"cuenca": str(a), "nivel": datos["cuencas"][str(a)]["nivel"]}
+                  for a in estado.cuencas[cid]["aguas_arriba"] if datos["cuencas"][str(a)]["nivel"] != "bajo"]
+        return {
+            "cuenca": cid,
+            "nivel": c["nivel"],
+            "aviso": AVISOS[c["nivel"]],
+            "motivos": c["motivos"],
+            "datos": {k: v for k, v in c.items() if k not in ("motivos", "nivel", "nivel_propio", "cuencas_arriba_en_alto")},
+            "aguas_arriba_en_riesgo": arriba,
+            "fuentes": datos["fuentes"],
+        }
+
+    return app
