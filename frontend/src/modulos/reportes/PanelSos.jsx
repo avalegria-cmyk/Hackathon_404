@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, ChevronRight, CircleCheck, Clock, LoaderCircle, MapPin, Radio, WifiOff } from 'lucide-react';
-import { alCambiarMalla, estadoMalla, leerRecibidos, mallaSoportada } from './malla.js';
+import { alCambiarMalla, estadoMalla, leerRecibidos, mallaSoportada, reiniciarMalla } from './malla.js';
 import DetalleSos from './DetalleSos.jsx';
 import { leerGps } from './ubicacion.js';
 import { esApp } from '../../servidor.js';
@@ -247,12 +247,23 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
       )}
 
       {mallaSoportada() && (
-        <p className={`sos-malla ${malla.activa ? 'activa' : ''}`} role="status">
+        <div className={`sos-malla ${malla.vecinos > 0 ? 'conectada' : malla.activa ? 'activa' : ''}`} role="status">
           <Radio size={16} aria-hidden="true" />
-          {malla.activa
-            ? `Red mesh activa · ${malla.vecinos === 0 ? 'buscando celulares con la app cerca' : `${malla.vecinos} ${malla.vecinos === 1 ? 'celular conectado' : 'celulares conectados'}`}`
-            : 'Red mesh apagada: activa el Bluetooth y la ubicación para pasar el SOS sin internet.'}
-        </p>
+          <span>
+            {malla.vecinos > 0 && (
+              <strong>Conectado a {malla.vecinos === 1 ? 'un dispositivo' : `${malla.vecinos} dispositivos`}: {malla.dispositivos.join(', ')}</strong>
+            )}
+            {malla.vecinos === 0 && malla.activa && (malla.conectando > 0
+              ? 'Red mesh activa · conectando con un celular cercano…'
+              : 'Red mesh activa · buscando celulares con la app abierta cerca')}
+            {!malla.activa && !malla.error && 'Encendiendo la red mesh…'}
+            {!malla.activa && malla.error && 'Red mesh apagada: activa el Bluetooth y la ubicación para pasar el SOS sin internet.'}
+            {!malla.activa && malla.error && <small>{malla.error}</small>}
+          </span>
+          {malla.vecinos === 0 && (
+            <button type="button" className="texto-boton" onClick={() => reiniciarMalla()}>Buscar de nuevo</button>
+          )}
+        </div>
       )}
 
       {avisos !== 'no_soportado' && (

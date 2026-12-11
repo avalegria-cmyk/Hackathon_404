@@ -220,12 +220,15 @@
 .sos-cercanos strong { font-size: 13px; }
 .sos-cercanos small { overflow: hidden; color: var(--t-7a8d97); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .sos-cercanos-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 10px 14px; color: var(--t-7a8d97); border: 1px dashed var(--b-f3d3cf); border-radius: 12px; font-size: 13px; }
-.sos-cercanos-estado .texto-boton { padding: 0; color: var(--t-a33a2e); border: 0; background: none; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.sos-cercanos-estado .texto-boton, .sos-malla .texto-boton { padding: 0; color: var(--t-a33a2e); border: 0; background: none; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .sos-cercanos h2 svg { vertical-align: -2px; }
 .sos-cercanos li a { display: flex; width: 100%; align-items: center; gap: 10px; padding: 10px 12px; color: var(--t-26273a); border: 1px solid var(--b-f3d3cf); border-radius: 12px; background: var(--f-fdf1ef); text-decoration: none; }
 .sos-cercanos li a > span:nth-child(2) { display: grid; min-width: 0; flex: 1; gap: 2px; }
 .sos-malla { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; color: var(--t-7a8d97); border: 1px dashed var(--b-f3d3cf); border-radius: 12px; font-size: 13px; }
+.sos-malla > span { display: grid; flex: 1; gap: 2px; }
+.sos-malla small { color: var(--t-7a8d97); font-size: 12px; }
 .sos-malla.activa { color: var(--t-26273a); border-style: solid; }
+.sos-malla.conectada { color: #2e9d64; border: 1px solid rgba(46, 157, 100, 0.45); background: rgba(46, 157, 100, 0.1); }
 .sos-punto { width: 12px; height: 12px; flex: 0 0 auto; border-radius: 50%; background: var(--f-d64545); animation: latido 1.2s ease-in-out infinite; }
 
 .sos-detalle { display: grid; gap: 12px; padding: 16px clamp(14px, 3vw, 22px); border-left: 4px solid var(--b-d64545); }
