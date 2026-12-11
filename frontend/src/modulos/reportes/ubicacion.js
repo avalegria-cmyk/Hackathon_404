@@ -29,18 +29,27 @@ export const PROVINCIAS = [...new Set(PARROQUIAS.map((p) => p.provincia))];
 export const cantonesDe = (provincia) => [...new Set(PARROQUIAS.filter((p) => p.provincia === provincia).map((p) => p.canton))];
 export const parroquiasDe = (provincia, canton) => PARROQUIAS.filter((p) => p.provincia === provincia && p.canton === canton);
 
-// Pide la ubicación del celular (GPS). En la APK la pide Capacitor con el mismo API del navegador
-export const leerGps = () => new Promise((resolver, rechazar) => {
-  if (!('geolocation' in navigator)) {
-    rechazar(new Error('Este dispositivo no permite leer la ubicación'));
-    return;
-  }
-  navigator.geolocation.getCurrentPosition(
-    ({ coords }) => resolver({ lat: coords.latitude, lon: coords.longitude, precision: Math.round(coords.accuracy) }),
-    (error) => rechazar(new Error(error.code === error.PERMISSION_DENIED
-      ? 'No diste permiso para usar tu ubicación. Elige la parroquia abajo.'
-      : 'No se pudo obtener tu ubicación. Elige la parroquia abajo.')),
-    // Sin internet el celular usa solo los satélites y la primera lectura puede tardar: se le dan 30 s
-    { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 },
-  );
+const leerPosicion = (opciones) => new Promise((resolver, rechazar) => {
+  navigator.geolocation.getCurrentPosition(resolver, rechazar, opciones);
 });
+
+// Pide la ubicación del celular. En la APK la pide Capacitor con el mismo API del navegador.
+// Primero los satélites (GPS); si no responden (bajo techo), la ubicación aproximada por Wi-Fi o antenas
+export const leerGps = async () => {
+  if (!('geolocation' in navigator)) throw new Error('Este dispositivo no permite leer la ubicación');
+  let posicion;
+  try {
+    posicion = await leerPosicion({ enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+  } catch (error) {
+    if (error.code === error.PERMISSION_DENIED) {
+      throw new Error('No diste permiso para usar tu ubicación. Elige la parroquia abajo.');
+    }
+    try {
+      posicion = await leerPosicion({ enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
+    } catch {
+      throw new Error('No se pudo obtener tu ubicación. Elige la parroquia abajo.');
+    }
+  }
+  const { coords } = posicion;
+  return { lat: coords.latitude, lon: coords.longitude, precision: Math.round(coords.accuracy) };
+};
