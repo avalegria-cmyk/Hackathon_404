@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bell, BellOff, ChevronRight, CircleCheck, Clock, LoaderCircle, MapPin, WifiOff } from 'lucide-react';
+import DetalleSos from './DetalleSos.jsx';
+import { leerGps } from './ubicacion.js';
+import {
+  activarAvisos, actualizarZonaAvisos, alCambiarSos, crearSos, desactivarAvisos, estadoAvisos, formatoDistancia,
+  leerSos, sincronizarSos, sosCercanos,
+} from './sos.js';
+
+const MANTENER_MS = 2000; // se mantiene presionado para evitar un SOS por un toque sin querer
+const REVISAR_CERCANOS_MS = 60_000;
+const PERSONAS = [1, 2, 3, 4, 5];
+
+const haceCuanto = (iso) => {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  return min < 1 ? 'ahora' : min < 60 ? `hace ${min} min` : `hace ${Math.floor(min / 60)} h`;
+};
+
+// ¿Ya hay permiso de ubicación? Así no se pide el GPS al abrir la pantalla si la persona no lo dio antes
+const ubicacionPermitida = async () => {
+  try {
+    return (await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'granted';
+  } catch {
+    return false;
+  }
+};
+
+export default function PanelSos({ sosAbierto, alCerrarSos }) {
+  const [personas, setPersonas] = useState(1);
+  const [mensaje, setMensaje] = useState('');
+  const [fase, setFase] = useState('listo'); // listo | presionando | ubicando | enviando
+  const [error, setError] = useState('');
+  const [enviados, setEnviados] = useState(leerSos);
+  const [avisos, setAvisos] = useState('cargando');
+  const [errorAvisos, setErrorAvisos] = useState('');
+  const [cercanos, setCercanos] = useState([]);
+  const [abierto, setAbierto] = useState(sosAbierto ?? null);
+  const temporizador = useRef(null);
+
+  useEffect(() => { if (sosAbierto) setAbierto(sosAbierto); }, [sosAbierto]);
+
+  useEffect(() => {
+    const refrescar = () => setEnviados(leerSos());
+    const quitar = alCambiarSos(refrescar);
+    const conectado = () => sincronizarSos();
+    window.addEventListener('online', conectado);
+    sincronizarSos();
+    estadoAvisos().then(setAvisos).catch(() => setAvisos('no_soportado'));
+    return () => { quitar(); window.removeEventListener('online', conectado); };
+  }, []);
+
+  // SOS cercanos: se revisan cada minuto si ya hay permiso de ubicación
+  const revisarCercanos = useCallback(async (pedirGps = false) => {
+    if (!pedirGps && !(await ubicacionPermitida())) return;
+    try {
+      const yo = await leerGps();
+      const { sos } = await sosCercanos(yo);
+      const propios = new Set(leerSos().map((s) => s.id));
+      setCercanos(sos.filter((s) => !propios.has(s.id)));
+      actualizarZonaAvisos(yo);
+    } catch {
+      // sin ubicación o sin señal: se intenta en la próxima vuelta
+    }
+  }, []);
+
+  useEffect(() => {
+    revisarCercanos();
+    const intervalo = setInterval(revisarCercanos, REVISAR_CERCANOS_MS);
+    return () => clearInterval(intervalo);
+  }, [revisarCercanos]);
+
+  const enviar = async () => {
+    setFase('ubicando');
+    setError('');
+    let yo;
+    try {
+      yo = await leerGps();
+    } catch {
+      setFase('listo');
+      setError('Sin tu ubicación no podemos decir dónde estás. Activa el GPS y vuelve a intentarlo, o llama al 911.');
+      return;
+    }
+    setFase('enviando');
+    await crearSos({ ...yo, personas, mensaje });
+    setMensaje('');
+    setFase('listo');
+  };
+
+  const empezar = (evento) => {
+    if (fase !== 'listo' || (evento.type === 'keydown' && (evento.repeat || ![' ', 'Enter'].includes(evento.key)))) return;
+    evento.preventDefault();
+    setFase('presionando');
+    temporizador.current = setTimeout(enviar, MANTENER_MS);
+  };
+  const soltar = () => {
+    if (fase !== 'presionando') return;
+    clearTimeout(temporizador.current);
+    setFase('listo');
+  };
+  useEffect(() => () => clearTimeout(temporizador.current), []);
+
+  const cambiarAvisos = async () => {
+    setErrorAvisos('');
+    if (avisos === 'activo') {
+      await desactivarAvisos();
+      setAvisos('inactivo');
+      return;
+    }
+    setAvisos('cargando');
+    try {
+      await activarAvisos(await leerGps());
+      setAvisos('activo');
+      revisarCercanos(true);
+    } catch (e) {
+      setErrorAvisos(e.message);
+      setAvisos(await estadoAvisos().catch(() => 'inactivo'));
+    }
+  };
+
+  const cerrarDetalle = () => { setAbierto(null); alCerrarSos?.(); };
+  const ultimo = enviados[0];
+  const reciente = ultimo && Date.now() - new Date(ultimo.creado_en) < 6 * 3600 * 1000 ? ultimo : null;
+  const ocupado = fase === 'ubicando' || fase === 'enviando';
+
+  return (
+    <div className="sos-zona">
+      {abierto && <DetalleSos id={abierto} alCerrar={cerrarDetalle} />}
+
+      {cercanos.length > 0 && (
+        <section className="surface sos-cercanos" aria-labelledby="sos-cercanos-titulo">
+          <h2 id="sos-cercanos-titulo">Piden ayuda cerca de ti</h2>
+          <ul>
+            {cercanos.map((s) => (
+              <li key={s.id}>
+                <button type="button" onClick={() => setAbierto(s.id)}>
+                  <span className="sos-punto" aria-hidden="true" />
+                  <span>
+                    <strong>{s.personas === 1 ? '1 persona' : `${s.personas} personas`} · a {formatoDistancia(s.distancia_m)}</strong>
+                    <small>{haceCuanto(s.recibido_en)}{s.mensaje ? ` · “${s.mensaje}”` : ''}</small>
+                  </span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="surface sos-tarjeta" aria-labelledby="sos-titulo">
+        <div className="sos-texto">
+          <h2 id="sos-titulo">¿Necesitas ayuda ahora?</h2>
+          <p>Mantén presionado el botón 2 segundos. Enviamos tu ubicación al operador y avisamos a quienes tienen la app a menos de 2 km.</p>
+
+          <fieldset className="sos-personas">
+            <legend>¿Cuántas personas necesitan ayuda?</legend>
+            <div>
+              {PERSONAS.map((n) => (
+                <button key={n} type="button" aria-pressed={personas === n} className={personas === n ? 'activa' : ''}
+                  onClick={() => setPersonas(n)} disabled={ocupado}>{n === 5 ? '5+' : n}</button>
+              ))}
+            </div>
+          </fieldset>
+          <label className="sos-mensaje-campo">
+            <span>Mensaje corto <small>(opcional)</small></span>
+            <input type="text" maxLength={140} value={mensaje} onChange={(e) => setMensaje(e.target.value)}
+              placeholder="Ej.: estamos en el techo, hay un niño" disabled={ocupado} />
+          </label>
+        </div>
+
+        <button type="button" className={`sos-boton ${fase}`} disabled={ocupado}
+          onPointerDown={empezar} onPointerUp={soltar} onPointerLeave={soltar} onPointerCancel={soltar}
+          onKeyDown={empezar} onKeyUp={soltar} onContextMenu={(e) => e.preventDefault()}
+          aria-describedby="sos-ayuda">
+          <span className="sos-anillo" aria-hidden="true" />
+          {ocupado ? <LoaderCircle className="girando" size={30} aria-hidden="true" /> : <strong>SOS</strong>}
+          <small>{fase === 'presionando' ? 'Sigue presionando…' : fase === 'ubicando' ? 'Buscando tu ubicación…'
+            : fase === 'enviando' ? 'Enviando…' : 'Mantén presionado'}</small>
+        </button>
+        <span id="sos-ayuda" className="visualmente-oculto">Mantén presionado dos segundos para pedir ayuda</span>
+      </section>
+
+      {error && <p className="sos-alerta" role="alert">{error}</p>}
+
+      {reciente && (
+        <section className={`surface sos-estado ${reciente.envio.estado}`} aria-live="polite">
+          {reciente.envio.estado === 'enviado' && <CircleCheck size={22} aria-hidden="true" />}
+          {reciente.envio.estado === 'pendiente' && <WifiOff size={22} aria-hidden="true" />}
+          {reciente.envio.estado === 'error' && <Clock size={22} aria-hidden="true" />}
+          <div>
+            <strong>{reciente.envio.estado === 'enviado' ? 'Pedido de ayuda enviado'
+              : reciente.envio.estado === 'pendiente' ? 'Sin señal: tu SOS está guardado' : 'No se pudo enviar el SOS'}</strong>
+            <p>{reciente.envio.estado === 'enviado'
+              ? 'El operador ya lo ve y avisamos a quienes están cerca. Quédate en un lugar seguro y alto; si puedes, llama al 911.'
+              : reciente.envio.estado === 'pendiente'
+                ? 'Se enviará solo apenas haya conexión. Mientras tanto, busca un lugar alto y, si puedes, llama al 911.'
+                : `${reciente.envio.mensaje}. Llama al 911.`}</p>
+            <small><MapPin size={12} aria-hidden="true" /> {haceCuanto(reciente.creado_en)} · {reciente.personas} {reciente.personas === 1 ? 'persona' : 'personas'}</small>
+          </div>
+        </section>
+      )}
+
+      {avisos !== 'no_soportado' && (
+        <div className="sos-avisos">
+          <span>
+            {avisos === 'activo' ? <Bell size={16} aria-hidden="true" /> : <BellOff size={16} aria-hidden="true" />}
+            {avisos === 'activo' ? 'Recibes avisos si alguien pide ayuda a menos de 2 km.'
+              : avisos === 'bloqueado' ? 'Bloqueaste las notificaciones. Actívalas en los ajustes del navegador para recibir avisos.'
+                : 'Recibe un aviso si alguien pide ayuda cerca de ti.'}
+          </span>
+          {avisos !== 'bloqueado' && (
+            <button type="button" className="button button-secondary" onClick={cambiarAvisos} disabled={avisos === 'cargando'}>
+              {avisos === 'activo' ? 'Desactivar' : avisos === 'cargando' ? 'Activando…' : 'Activar avisos'}
+            </button>
+          )}
+          {errorAvisos && <p className="sos-nota" role="alert">{errorAvisos}</p>}
+        </div>
+      )}
+    </div>
+  );
+}

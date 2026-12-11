@@ -4,12 +4,13 @@ import { leerSesion } from '../../api.js';
 import Encabezado from '../../components/Encabezado.jsx';
 import { alCambiar, leerReportes, sincronizar } from './cola.js';
 import PanelOperador from './PanelOperador.jsx';
+import PanelSos from './PanelSos.jsx';
 import FormularioReporte from './FormularioReporte.jsx';
 import MisReportes from './MisReportes.jsx';
 import './reportes.css';
 
 // Módulo 4 · Reportes ciudadanos. Pensado primero para celular (la APK Android)
-export default function Reportes({ modulo }) {
+export default function Reportes({ modulo, sosAbierto, alCerrarSos }) {
   const [vista, setVista] = useState('nuevo');
   const [reportes, setReportes] = useState(leerReportes);
   const [enLinea, setEnLinea] = useState(navigator.onLine);
@@ -37,6 +38,8 @@ export default function Reportes({ modulo }) {
   return (
     <>
       <Encabezado icono={modulo.icono} titulo={modulo.nombre} />
+
+      {vista !== 'panel' && <PanelSos sosAbierto={sosAbierto} alCerrarSos={alCerrarSos} />}
 
       <div className="reportes-barra">
         <div className={`acceso-pestanas reportes-pestanas ${esOperador ? 'tres' : ''}`} role="tablist" aria-label="Reportes">
