@@ -123,9 +123,19 @@ const base64AUint8 = (texto) => {
   return Uint8Array.from(binario, (c) => c.charCodeAt(0));
 };
 
+// Sin la clave VAPID en el servidor (responde 503) no hay avisos que activar: se oculta la opción
+let servidorConAvisos;
+const avisosEnServidor = () => {
+  servidorConAvisos ??= fetch(`${urlServidor()}/api/reportes/sos/clave`)
+    .then((r) => r.status !== 503)
+    .catch(() => { servidorConAvisos = undefined; return true; }); // sin conexión: se vuelve a preguntar luego
+  return servidorConAvisos;
+};
+
 // ¿Este celular ya recibe avisos? (permiso concedido y suscripción activa)
 export async function estadoAvisos() {
   if (!avisosSoportados()) return 'no_soportado';
+  if (!(await avisosEnServidor())) return 'no_soportado';
   if (Notification.permission === 'denied') return 'bloqueado';
   const r = await navigator.serviceWorker.getRegistration('/');
   const sus = await r?.pushManager.getSubscription();
