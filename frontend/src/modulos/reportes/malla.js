@@ -16,7 +16,7 @@ const MAX_SALTOS = 8;
 const VIGENCIA_MS = 6 * 3600 * 1000; // igual que HORAS_SOS_ACTIVO del servidor
 const REINTENTO_MS = 15_000;
 
-let estado = { activa: false, vecinos: 0, conectando: 0, dispositivos: [], error: '' };
+let estado = { activa: false, vecinos: 0, conectando: 0, dispositivos: [], nombre: '', error: '' };
 let sinVecinosDesde = Date.now();
 const REINICIO_MS = 45_000; // si nadie se conecta en este tiempo se vuelve a buscar desde cero
 let iniciada = false;
@@ -56,10 +56,20 @@ const enviarAVecinos = async (mensaje) => {
   }
 };
 
-// Solo los campos del SOS que entiende el servidor (sin datos de envío ni de la cuenta)
-const paquete = (s, saltos) => ({
-  id: s.id, creado_en: s.creado_en, ubicacion: s.ubicacion, personas: s.personas, mensaje: s.mensaje ?? null, saltos,
+// Ubicación exacta tal como la leyó el GPS de quien pide ayuda (lat/lon con 6 decimales ≈ 10 cm y su precisión)
+const ubicacionExacta = (u) => ({
+  lat: Number(u.lat.toFixed(6)),
+  lon: Number(u.lon.toFixed(6)),
+  precision_m: Number.isFinite(u.precision_m) ? Math.round(u.precision_m) : null,
 });
+
+// Lo que viaja por la red mesh. "dispositivo" (modelo del celular que pidió ayuda) solo se muestra en los
+// celulares; al servidor van los mismos campos de siempre
+const paquete = (s, saltos) => ({
+  id: s.id, creado_en: s.creado_en, ubicacion: ubicacionExacta(s.ubicacion), personas: s.personas,
+  mensaje: s.mensaje ?? null, saltos, dispositivo: s.dispositivo ?? null,
+});
+const textoCorto = (t, max) => (typeof t === 'string' && t.trim() ? t.trim().slice(0, max) : null);
 
 const valido = (s) => s && typeof s.id === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(s.id)
   && Number.isFinite(s.ubicacion?.lat) && Number.isFinite(s.ubicacion?.lon) && typeof s.creado_en === 'string'
@@ -71,7 +81,9 @@ const entregar = async (s) => {
     const r = await fetch(`${urlServidor()}/api/reportes/sos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...paquete(s, s.saltos), canal: 'mesh' }),
+      body: JSON.stringify({
+        id: s.id, creado_en: s.creado_en, ubicacion: s.ubicacion, personas: s.personas, mensaje: s.mensaje, saltos: s.saltos, canal: 'mesh',
+      }),
     });
     return r.ok;
   } catch {
@@ -115,7 +127,10 @@ const alRecibir = async ({ datos }) => {
 
   const { id } = m.sos;
   if (leerSos().some((s) => s.id === id) || leerRecibidos().some((s) => s.id === id)) return; // repetido
-  const s = { ...paquete(m.sos, m.sos.saltos + 1), recibido_en: new Date().toISOString(), entregado: false };
+  const s = {
+    ...paquete({ ...m.sos, dispositivo: textoCorto(m.sos.dispositivo, 60), mensaje: textoCorto(m.sos.mensaje, 280) }, m.sos.saltos + 1),
+    recibido_en: new Date().toISOString(), entregado: false,
+  };
   if (s.saltos > MAX_SALTOS) return;
   guardarRecibidos([s, ...leerRecibidos()]);
 
@@ -126,7 +141,7 @@ const alRecibir = async ({ datos }) => {
 export const difundirPendientes = async () => {
   for (const s of leerSos().filter((x) => x.envio.estado === 'pendiente')) {
     // eslint-disable-next-line no-await-in-loop
-    await enviarAVecinos({ tipo: 'sos', sos: paquete(s, 0) });
+    await enviarAVecinos({ tipo: 'sos', sos: paquete({ ...s, dispositivo: estado.nombre || null }, 0) });
   }
   for (const s of leerRecibidos().filter((x) => !x.entregado)) {
     // eslint-disable-next-line no-await-in-loop
@@ -145,6 +160,7 @@ const datosEstado = (r) => ({
   vecinos: r.vecinos,
   conectando: r.conectando ?? 0,
   dispositivos: (r.dispositivos ?? []).map((n) => String(n).split('~')[0] || 'celular'),
+  ...(r.nombre ? { nombre: String(r.nombre).split('~')[0] } : {}),
 });
 
 const encender = async () => {

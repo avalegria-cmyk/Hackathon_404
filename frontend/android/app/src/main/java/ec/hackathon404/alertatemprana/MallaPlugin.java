@@ -220,6 +220,7 @@ public class MallaPlugin extends Plugin {
         r.put("activa", activa);
         r.put("vecinos", conectados.size());
         r.put("conectando", conectando.size());
+        if (nombre != null) r.put("nombre", nombre);
         JSArray lista = new JSArray();
         for (String id : conectados) lista.put(nombres.getOrDefault(id, "celular"));
         r.put("dispositivos", lista);
