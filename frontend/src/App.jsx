@@ -10,6 +10,7 @@ import Reportes from './modulos/reportes/Reportes.jsx';
 import Inicio from './pages/Inicio.jsx';
 import Modulo from './pages/Modulo.jsx';
 import Resumen from './pages/Resumen.jsx';
+import TramitesModulo from './modulos/tramites/TramitesModulo.jsx';
 
 const ESPERA_CARGA = 1400; // la pantalla de carga se ve al menos este tiempo (ms)
 const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
@@ -121,7 +122,8 @@ export default function App() {
           {actual.id === 'alertas' && <Alertas modulo={actual.modulo} />}
           {actual.id === 'puntos-seguros' && <PuntosSeguros modulo={actual.modulo} />}
           {actual.id === 'reportes' && <Reportes modulo={actual.modulo} />}
-          {actual.modulo && !['alertas', 'puntos-seguros', 'reportes'].includes(actual.id) && <Modulo modulo={actual.modulo} />}
+          {actual.id === 'tramites' && <TramitesModulo modulo={actual.modulo} />}
+          {actual.modulo && !['alertas', 'puntos-seguros', 'reportes', 'tramites'].includes(actual.id) && <Modulo modulo={actual.modulo} />}
         </div>
         <footer className="page-footer"><span>Alerta Temprana · Microservicios</span><span>Hackathon 404</span></footer>
       </main>

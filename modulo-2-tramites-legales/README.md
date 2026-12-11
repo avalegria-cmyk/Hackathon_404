@@ -34,3 +34,13 @@ docker compose --profile tramites up --build
 ```
 
 Tu API queda en `http://localhost:8080/api/tramites/...`, porque el Nginx del frontend reenvía esas rutas a tu contenedor.
+Compose inicia también `db-tramites`, espera a que PostgreSQL esté listo y conserva sus datos en el volumen `datos-tramites`. La contraseña interna predeterminada (`tramites-local`) es solo para desarrollo; puedes cambiarla con `TRAMITES_DB_PASSWORD`.
+
+Si el puerto 8080 ya está ocupado, elige otro puerto del equipo anfitrión. En PowerShell:
+
+```powershell
+$env:FRONTEND_PORT = "8081"
+docker compose --profile tramites up --build
+```
+
+En ese caso abre `http://localhost:8081`. Compose conserva `8080` como puerto predeterminado.
