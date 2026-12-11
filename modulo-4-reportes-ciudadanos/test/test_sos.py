@@ -160,6 +160,15 @@ def test_limite_de_sos_sin_cuenta(cliente):
     assert estados[:5] == [201] * 5 and estados[5] == 429
 
 
+def test_la_red_mesh_tiene_su_propio_limite(cliente):
+    # Agotado el límite de SOS sin cuenta, lo que entrega la red mesh sigue llegando
+    for _ in range(6):
+        cliente.post("/api/reportes/sos", json=sos())
+    estados = [cliente.post("/api/reportes/sos", json=sos(canal="mesh", saltos=1)).status_code for _ in range(30)]
+    assert estados == [201] * 30
+    assert cliente.post("/api/reportes/sos", json=sos(canal="mesh", saltos=1)).status_code == 429
+
+
 def test_con_cuenta_no_hay_limite_y_el_operador_ve_el_nombre(cliente):
     for _ in range(6):
         assert cliente.post("/api/reportes/sos", json=sos(), headers=token(sub="7")).status_code == 201
