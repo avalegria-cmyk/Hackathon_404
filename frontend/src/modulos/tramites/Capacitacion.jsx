@@ -10,6 +10,24 @@ const FASES = [
   { id: 'DESPUES', nombre: 'Después', detalle: 'Recupérese' },
 ];
 
+const VIDEOS = {
+  ANTES: {
+    src: '/videos/antes.mp4',
+    titulo: 'Prevención de inundaciones',
+    descripcion: 'Prepárate y protege a tu familia antes de una inundación.',
+  },
+  DURANTE: {
+    src: '/videos/durante.mp4',
+    titulo: 'Protocolo de evacuación',
+    descripcion: 'Sigue estas indicaciones para evacuar y mantenerte a salvo durante una inundación.',
+  },
+  DESPUES: {
+    src: '/videos/despues.mp4',
+    titulo: 'Plan de retorno seguro a casa',
+    descripcion: 'Recomendaciones para regresar a casa después de una inundación.',
+  },
+};
+
 // Qué hacer antes, durante y después de una crecida, con un quiz por fase
 export default function Capacitacion({ faseInicial }) {
   const [elegida, setElegida] = useState(faseInicial);
@@ -25,6 +43,7 @@ export default function Capacitacion({ faseInicial }) {
   }, []);
 
   const fase = elegida ?? sugerida;
+  const video = VIDEOS[fase];
   const contenido = useCarga(() => tramitesApi.capacitacion(fase), [fase]);
 
   return (
@@ -44,6 +63,17 @@ export default function Capacitacion({ faseInicial }) {
           </button>
         ))}
       </div>
+
+      {video ? (
+        <section className="surface tr-video" aria-labelledby="tr-video-titulo">
+          <h2 id="tr-video-titulo">{video.titulo}</h2>
+          <p>{video.descripcion}</p>
+          <video key={video.src} controls playsInline preload="metadata" aria-label={video.titulo}>
+            <source src={video.src} type="video/mp4" />
+            Tu navegador no puede reproducir este video. <a href={video.src}>Ábrelo aquí</a>.
+          </video>
+        </section>
+      ) : null}
 
       {contenido.cargando && <Cargando />}
       <ErrorCaja error={contenido.error} />
