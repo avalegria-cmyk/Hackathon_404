@@ -31,6 +31,15 @@ Cada carpeta `modulo-*` tiene un README con su puerto, su prefijo de rutas y los
 
 Se necesita Docker Desktop.
 
+Si el puerto 8080 ya está ocupado, puedes usar otro puerto para el frontend, por ejemplo en PowerShell:
+
+```powershell
+$env:FRONTEND_PORT = "8081"
+docker compose --profile tramites up --build
+```
+
+Abre `http://localhost:8081`. Si no defines `FRONTEND_PORT`, se usa `8080`.
+
 1. En la raíz del repo, copia la configuración:
 
    ```bash
@@ -70,6 +79,8 @@ docker compose --profile todos up --build
 ```
 
 Solo el frontend publica un puerto (8080). Su Nginx reenvía cada `/api/...` al contenedor que lo atiende, y los servicios se hablan entre sí por nombre (por ejemplo `http://servicio-auth:4000`). Si un módulo no está levantado, sus rutas responden 503 con un mensaje claro.
+
+Los videos de capacitación se sirven desde el volumen Docker `videos-capacitacion`, independiente del contenedor del frontend. Al crearse por primera vez, Docker lo inicializa con los videos incluidos en la imagen; después persiste aunque se reconstruya el frontend. Si reemplazas un video, también debes actualizar el archivo correspondiente dentro del volumen.
 
 ## Cómo trabajar sin Docker (desarrollo)
 
