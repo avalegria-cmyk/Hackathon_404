@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import Acceso from '../components/Acceso.jsx';
 import BotonTema from '../components/BotonTema.jsx';
+import useBarraVisible from '../hooks/useBarraVisible.js';
 import Icon from '../components/Icon.jsx';
 import Marca from '../components/Marca.jsx';
 import { MODULOS } from '../modulos.js';
@@ -25,6 +26,7 @@ export default function Inicio({ alEntrar, aviso }) {
   // Si la sesión venció, el panel aparece abierto con el aviso
   const [acceso, setAcceso] = useState(aviso ? 'login' : null);
   const botonCuenta = useRef(null);
+  const barraVisible = useBarraVisible();
   // Los módulos se abren sin cuenta aquí mismo; las partes de operador o administrador piden iniciar sesión
   const [abierto, setAbierto] = useState(null);
   const [desdeAlerta, setDesdeAlerta] = useState(null); // ubicación con la que el módulo 1 abre el 3
@@ -34,7 +36,7 @@ export default function Inicio({ alEntrar, aviso }) {
 
   return (
     <div className="tienda">
-      <header className="tienda-header">
+      <header className={`tienda-header ${barraVisible || acceso ? '' : 'tienda-header-oculta'}`}>
         <div className="tienda-barra">
           <Marca />
           <nav className="inicio-enlaces" aria-label="Secciones de la página">

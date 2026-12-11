@@ -29,6 +29,15 @@ export default function App() {
   const [seccion, setSeccion] = useState('inicio');
   const [desdeAlerta, setDesdeAlerta] = useState(null); // ubicación con la que el módulo 1 abre el 3
   const barraVisible = useBarraVisible();
+
+  // En el celular el menú de módulos se desliza: el módulo abierto queda a la vista
+  useEffect(() => {
+    const nav = document.querySelector('.side-nav');
+    const activo = nav?.querySelector('.nav-item.active');
+    if (!nav || !activo || nav.scrollWidth <= nav.clientWidth) return;
+    const desplazar = activo.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollTo({ left: nav.scrollLeft + desplazar - (nav.clientWidth - activo.offsetWidth) / 2, behavior: 'smooth' });
+  }, [seccion]);
   const [aviso, setAviso] = useState('');
 
   const salir = useCallback((mensaje = '') => {
@@ -120,6 +129,10 @@ export default function App() {
             <span className="topbar-divider" />
             <span className="avatar avatar-small">{inicial}</span>
             <span className="topbar-name">{nombre}</span>
+            {/* En tableta y celular el perfil del menú lateral se oculta: aquí queda la salida */}
+            <button type="button" className="icon-button topbar-salir" onClick={() => salir()} title="Cerrar sesión" aria-label="Cerrar sesión">
+              <Icon name="logout" size={18} />
+            </button>
           </div>
         </header>
 
