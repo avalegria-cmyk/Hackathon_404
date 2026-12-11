@@ -4,6 +4,7 @@ import { tramitesApi } from './api.js';
 import { useCarga } from './useCarga.js';
 import { textoUbicacion, useUbicacion } from './useUbicacion.js';
 import { Cargando, Categoria, ErrorCaja, IconoDato } from './Comunes.jsx';
+import { imprimir } from '../../imprimir.js';
 
 // El ciudadano marca lo que perdió y recibe su plan de trámites en orden
 export default function Asistente({ ir }) {
@@ -69,7 +70,7 @@ export default function Asistente({ ir }) {
               <h2>Su plan: {plan.totalPasos} pasos</h2>
               <p className="tr-texto-suave">Hágalos en este orden: los primeros son requisito de los siguientes.</p>
             </div>
-            <button type="button" className="button button-secondary tr-no-imprimir" onClick={() => window.print()}>
+            <button type="button" className="button button-secondary tr-no-imprimir" onClick={() => imprimir('Guía del trámite')}>
               <Printer aria-hidden="true" size={16} /> Imprimir o guardar PDF
             </button>
           </div>
