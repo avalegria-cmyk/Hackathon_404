@@ -1,0 +1,184 @@
+package ec.hackathon404.alertatemprana;
+
+import androidx.annotation.NonNull;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.nearby.Nearby;
+import com.google.android.gms.nearby.connection.AdvertisingOptions;
+import com.google.android.gms.nearby.connection.ConnectionInfo;
+import com.google.android.gms.nearby.connection.ConnectionLifecycleCallback;
+import com.google.android.gms.nearby.connection.ConnectionResolution;
+import com.google.android.gms.nearby.connection.ConnectionsClient;
+import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo;
+import com.google.android.gms.nearby.connection.DiscoveryOptions;
+import com.google.android.gms.nearby.connection.EndpointDiscoveryCallback;
+import com.google.android.gms.nearby.connection.Payload;
+import com.google.android.gms.nearby.connection.PayloadCallback;
+import com.google.android.gms.nearby.connection.PayloadTransferUpdate;
+import com.google.android.gms.nearby.connection.Strategy;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Red mesh sin internet con Google Nearby Connections (Bluetooth, BLE y Wi-Fi Direct).
+ * Cada celular anuncia y busca a la vez (estrategia P2P_CLUSTER, varios con varios) y acepta a
+ * cualquier celular con la app. Solo transporta textos cortos (el SOS en JSON); qué reenviar y a
+ * quién lo decide la app (malla.js), que también descarta los repetidos.
+ */
+@CapacitorPlugin(name = "Malla")
+public class MallaPlugin extends Plugin {
+
+    private static final String SERVICIO = "ec.hackathon404.alertatemprana.malla";
+    private static final int LIMITE_BYTES = 16 * 1024;
+
+    private ConnectionsClient cliente;
+    private final Set<String> conectados = ConcurrentHashMap.newKeySet();
+    private final Set<String> conectando = ConcurrentHashMap.newKeySet();
+    private String nombre;
+    private volatile boolean activa = false;
+
+    @Override
+    public void load() {
+        cliente = Nearby.getConnectionsClient(getContext());
+    }
+
+    @PluginMethod
+    public void iniciar(PluginCall call) {
+        if (activa) {
+            call.resolve(estadoActual());
+            return;
+        }
+        nombre = call.getString("nombre", "cel-" + UUID.randomUUID().toString().substring(0, 6));
+        AdvertisingOptions anuncio = new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build();
+        DiscoveryOptions busqueda = new DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build();
+        cliente.startAdvertising(nombre, SERVICIO, conexiones, anuncio)
+            .addOnSuccessListener(a -> cliente.startDiscovery(SERVICIO, descubrimiento, busqueda)
+                .addOnSuccessListener(b -> {
+                    activa = true;
+                    call.resolve(estadoActual());
+                })
+                .addOnFailureListener(e -> {
+                    cliente.stopAdvertising();
+                    call.reject("No se pudo buscar celulares cercanos: " + e.getMessage());
+                }))
+            .addOnFailureListener(e -> call.reject("No se pudo activar la red mesh: " + e.getMessage()));
+    }
+
+    @PluginMethod
+    public void detener(PluginCall call) {
+        apagar();
+        call.resolve(estadoActual());
+    }
+
+    @PluginMethod
+    public void estado(PluginCall call) {
+        call.resolve(estadoActual());
+    }
+
+    /** Envía el texto a todos los celulares conectados ahora. */
+    @PluginMethod
+    public void enviar(PluginCall call) {
+        String datos = call.getString("datos");
+        if (datos == null) {
+            call.reject("Falta el mensaje");
+            return;
+        }
+        byte[] bytes = datos.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > LIMITE_BYTES) {
+            call.reject("Mensaje demasiado grande para la red mesh");
+            return;
+        }
+        ArrayList<String> destinos = new ArrayList<>(conectados);
+        if (!destinos.isEmpty()) cliente.sendPayload(destinos, Payload.fromBytes(bytes));
+        JSObject r = new JSObject();
+        r.put("enviados", destinos.size());
+        call.resolve(r);
+    }
+
+    private final EndpointDiscoveryCallback descubrimiento = new EndpointDiscoveryCallback() {
+        @Override
+        public void onEndpointFound(@NonNull String id, @NonNull DiscoveredEndpointInfo info) {
+            if (!SERVICIO.equals(info.getServiceId()) || conectados.contains(id) || !conectando.add(id)) return;
+            cliente.requestConnection(nombre, id, conexiones).addOnFailureListener(e -> conectando.remove(id));
+        }
+
+        @Override
+        public void onEndpointLost(@NonNull String id) {
+            conectando.remove(id);
+        }
+    };
+
+    private final ConnectionLifecycleCallback conexiones = new ConnectionLifecycleCallback() {
+        @Override
+        public void onConnectionInitiated(@NonNull String id, @NonNull ConnectionInfo info) {
+            cliente.acceptConnection(id, datosRecibidos);
+        }
+
+        @Override
+        public void onConnectionResult(@NonNull String id, @NonNull ConnectionResolution resultado) {
+            conectando.remove(id);
+            if (resultado.getStatus().isSuccess()) {
+                conectados.add(id);
+                avisarVecinos(id);
+            }
+        }
+
+        @Override
+        public void onDisconnected(@NonNull String id) {
+            conectados.remove(id);
+            avisarVecinos(null);
+        }
+    };
+
+    private final PayloadCallback datosRecibidos = new PayloadCallback() {
+        @Override
+        public void onPayloadReceived(@NonNull String id, @NonNull Payload payload) {
+            if (payload.getType() != Payload.Type.BYTES) return;
+            byte[] bytes = payload.asBytes();
+            if (bytes == null || bytes.length > LIMITE_BYTES) return;
+            JSObject mensaje = new JSObject();
+            mensaje.put("datos", new String(bytes, StandardCharsets.UTF_8));
+            mensaje.put("de", id);
+            notifyListeners("mensaje", mensaje);
+        }
+
+        @Override
+        public void onPayloadTransferUpdate(@NonNull String id, @NonNull PayloadTransferUpdate update) {
+        }
+    };
+
+    /** nuevo: el celular que se acaba de conectar (la app le reenvía lo pendiente). */
+    private void avisarVecinos(String nuevo) {
+        JSObject r = estadoActual();
+        if (nuevo != null) r.put("nuevo", nuevo);
+        notifyListeners("vecinos", r);
+    }
+
+    private JSObject estadoActual() {
+        JSObject r = new JSObject();
+        r.put("activa", activa);
+        r.put("vecinos", conectados.size());
+        return r;
+    }
+
+    private void apagar() {
+        if (cliente == null) return;
+        cliente.stopAllEndpoints();
+        cliente.stopAdvertising();
+        cliente.stopDiscovery();
+        conectados.clear();
+        conectando.clear();
+        activa = false;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        apagar();
+    }
+}

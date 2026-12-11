@@ -19,17 +19,25 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ImprimirPlugin.class); // antes de super.onCreate, como pide Capacitor
+        registerPlugin(MallaPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         pedirPermisos();
     }
 
-    // Se piden al abrir: ubicación (SOS, punto seguro, zona de riesgo) y red local
+    // Se piden al abrir: ubicación (SOS, punto seguro, zona de riesgo), red local y red mesh
     private void pedirPermisos() {
         List<String> faltan = new ArrayList<>();
         agregarSiFalta(faltan, Manifest.permission.ACCESS_FINE_LOCATION);
         agregarSiFalta(faltan, Manifest.permission.ACCESS_COARSE_LOCATION);
         if (Build.VERSION.SDK_INT >= 37) agregarSiFalta(faltan, RED_LOCAL);
+        // Red mesh: Bluetooth (Android 12+) y Wi-Fi Direct (Android 13+) para pasar el SOS entre celulares
+        if (Build.VERSION.SDK_INT >= 31) {
+            agregarSiFalta(faltan, Manifest.permission.BLUETOOTH_SCAN);
+            agregarSiFalta(faltan, Manifest.permission.BLUETOOTH_ADVERTISE);
+            agregarSiFalta(faltan, Manifest.permission.BLUETOOTH_CONNECT);
+        }
+        if (Build.VERSION.SDK_INT >= 33) agregarSiFalta(faltan, Manifest.permission.NEARBY_WIFI_DEVICES);
         if (!faltan.isEmpty()) ActivityCompat.requestPermissions(this, faltan.toArray(new String[0]), 1);
     }
 
