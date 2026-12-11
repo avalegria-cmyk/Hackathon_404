@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(ImprimirPlugin.class); // antes de super.onCreate, como pide Capacitor
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         pedirPermisos();
