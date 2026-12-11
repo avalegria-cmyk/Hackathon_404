@@ -221,6 +221,19 @@
 .sos-cercanos small { overflow: hidden; color: var(--t-7a8d97); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .sos-cercanos-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 10px 14px; color: var(--t-7a8d97); border: 1px dashed var(--b-f3d3cf); border-radius: 12px; font-size: 13px; }
 .sos-cercanos-estado .texto-boton, .sos-malla .texto-boton { padding: 0; color: var(--t-a33a2e); border: 0; background: none; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.sos-cercanos-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.sos-cercanos-cabecera h2 { margin: 0; }
+.sos-limpiar { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; color: var(--t-a33a2e); border: 1px solid var(--b-f3d3cf); border-radius: 999px; background: none; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.sos-limpiar:hover { background: var(--f-fdf1ef); }
+dialog.sos-confirmar { display: grid; justify-items: center; gap: 10px; text-align: center; }
+dialog.sos-confirmar:not([open]) { display: none; }
+.sos-confirmar h2 { margin: 0; font-size: 19px; }
+.sos-confirmar p { margin: 0; color: var(--t-7a8d97); font-size: 14px; line-height: 1.5; }
+.sos-confirmar-icono { display: grid; width: 44px; height: 44px; place-items: center; color: var(--t-a33a2e); border-radius: 50%; background: var(--f-fdf1ef); }
+.sos-confirmar-nota { padding: 10px 12px; border-radius: 10px; background: var(--f-fdf1ef); }
+.sos-confirmar-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+.sos-confirmar-limpiar { color: #fff; border-color: #d64545; background: #d64545; }
+.sos-confirmar-limpiar:hover { background: #bf3a3a; }
 .sos-cercanos h2 svg { vertical-align: -2px; }
 .sos-malla { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; color: var(--t-7a8d97); border: 1px dashed var(--b-f3d3cf); border-radius: 12px; font-size: 13px; }
 .sos-malla > span { display: grid; flex: 1; gap: 2px; }

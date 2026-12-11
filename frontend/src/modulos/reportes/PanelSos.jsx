@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, BellOff, ChevronRight, CircleCheck, Clock, LoaderCircle, MapPin, Radio, WifiOff } from 'lucide-react';
+import { Bell, BellOff, ChevronRight, CircleCheck, Clock, LoaderCircle, MapPin, Radio, Trash2, WifiOff } from 'lucide-react';
+import { leerSesion } from '../../api.js';
+import ConfirmarLimpieza from './ConfirmarLimpieza.jsx';
 import { alCambiarMalla, estadoMalla, leerRecibidos, mallaSoportada, reiniciarMalla } from './malla.js';
 import DetalleSos from './DetalleSos.jsx';
 import { leerGps } from './ubicacion.js';
 import { esApp } from '../../servidor.js';
 import {
-  activarAvisos, actualizarZonaAvisos, alCambiarSos, crearSos, desactivarAvisos, estadoAvisos, formatoDistancia,
-  leerSos, sincronizarSos, sosCercanos,
+  activarAvisos, actualizarZonaAvisos, alCambiarSos, atenderSos, crearSos, desactivarAvisos, estadoAvisos, formatoDistancia,
+  leerOcultos, leerSos, ocultarSos, sincronizarSos, sosCercanos,
 } from './sos.js';
 
 const MANTENER_MS = 2000; // se mantiene presionado para evitar un SOS por un toque sin querer
@@ -39,6 +41,9 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
   const [malla, setMalla] = useState(estadoMalla);
   const [porMalla, setPorMalla] = useState(leerRecibidos);
   const [abiertoMalla, setAbiertoMalla] = useState(null);
+  const [ocultos, setOcultos] = useState(leerOcultos);
+  const [limpiando, setLimpiando] = useState(null); // 'cercanos' | 'malla'
+  const esOperador = ['OPERADOR', 'ADMIN'].includes(leerSesion()?.usuario?.rol);
   const [avisos, setAvisos] = useState('cargando');
   const [errorAvisos, setErrorAvisos] = useState('');
   const [cercanos, setCercanos] = useState([]);
@@ -136,6 +141,18 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
   };
 
   const cerrarDetalle = () => { setAbierto(null); alCerrarSos?.(); };
+  const cercanosVisibles = cercanos.filter((s) => !ocultos.has(s.id));
+  const mallaVisibles = porMalla.filter((s) => !ocultos.has(s.id));
+  const aLimpiar = limpiando === 'malla' ? mallaVisibles : cercanosVisibles;
+  const limpiar = () => {
+    ocultarSos(aLimpiar.map((s) => s.id));
+    setOcultos(leerOcultos());
+  };
+  const atenderTodos = async () => {
+    await Promise.all(aLimpiar.map((s) => atenderSos(s.id)));
+    limpiar();
+    revisarCercanos();
+  };
   const ultimo = enviados[0];
   const reciente = ultimo && Date.now() - new Date(ultimo.creado_en) < 6 * 3600 * 1000 ? ultimo : null;
   const ocupado = fase === 'ubicando' || fase === 'enviando';
@@ -147,11 +164,21 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
         <DetalleSos local={porMalla.find((s) => s.id === abiertoMalla)} alCerrar={() => setAbiertoMalla(null)} />
       )}
 
-      {porMalla.length > 0 && (
+      {limpiando && aLimpiar.length > 0 && (
+        <ConfirmarLimpieza cantidad={aLimpiar.length} esOperador={esOperador && limpiando === 'cercanos'}
+          alLimpiar={limpiar} alAtenderTodos={atenderTodos} alCerrar={() => setLimpiando(null)} />
+      )}
+
+      {mallaVisibles.length > 0 && (
         <section className="surface sos-cercanos" aria-labelledby="sos-malla-titulo">
-          <h2 id="sos-malla-titulo"><Radio size={16} aria-hidden="true" /> Llegaron por la red mesh</h2>
+          <div className="sos-cercanos-cabecera">
+            <h2 id="sos-malla-titulo"><Radio size={16} aria-hidden="true" /> Llegaron por la red mesh</h2>
+            <button type="button" className="sos-limpiar" onClick={() => setLimpiando('malla')}>
+              <Trash2 size={14} aria-hidden="true" /> Limpiar
+            </button>
+          </div>
           <ul>
-            {porMalla.map((s) => (
+            {mallaVisibles.map((s) => (
               <li key={s.id}>
                 <button type="button" onClick={() => { setAbiertoMalla(s.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                   <span className="sos-punto" aria-hidden="true" />
@@ -167,21 +194,28 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
         </section>
       )}
 
-      {cercanos.length === 0 && estadoCercanos !== 'inactivo' && (
+      {cercanosVisibles.length === 0 && estadoCercanos !== 'inactivo' && (
         <p className="sos-cercanos-estado" role="status">
           {estadoCercanos === 'buscando' && 'Buscando pedidos de ayuda cerca de ti…'}
-          {estadoCercanos === 'listo' && 'No hay pedidos de ayuda a menos de 2 km.'}
+          {estadoCercanos === 'listo' && (cercanos.length > 0
+            ? 'Limpiaste la lista: no hay pedidos de ayuda nuevos cerca de ti.'
+            : 'No hay pedidos de ayuda a menos de 2 km.')}
           {estadoCercanos === 'sin-gps' && 'No se pudo leer tu ubicación: activa el GPS para ver pedidos de ayuda cercanos.'}
           {estadoCercanos === 'sin-conexion' && 'Sin conexión con el servidor: no se pueden ver pedidos de ayuda cercanos.'}
           <button type="button" className="texto-boton" onClick={() => revisarCercanos(true)}>Actualizar</button>
         </p>
       )}
 
-      {cercanos.length > 0 && (
+      {cercanosVisibles.length > 0 && (
         <section className="surface sos-cercanos" aria-labelledby="sos-cercanos-titulo">
-          <h2 id="sos-cercanos-titulo">Piden ayuda cerca de ti</h2>
+          <div className="sos-cercanos-cabecera">
+            <h2 id="sos-cercanos-titulo">Piden ayuda cerca de ti{cercanosVisibles.length > 3 ? ` · ${cercanosVisibles.length}` : ''}</h2>
+            <button type="button" className="sos-limpiar" onClick={() => setLimpiando('cercanos')}>
+              <Trash2 size={14} aria-hidden="true" /> Limpiar
+            </button>
+          </div>
           <ul>
-            {cercanos.map((s) => (
+            {cercanosVisibles.map((s) => (
               <li key={s.id}>
                 <button type="button" onClick={() => setAbierto(s.id)}>
                   <span className="sos-punto" aria-hidden="true" />
