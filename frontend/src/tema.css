@@ -27,9 +27,7 @@
 :root[data-tema="oscuro"] .tono-fuego { --tono: #ef8f6c; --tono-fondo: #36201a; }
 :root[data-tema="oscuro"] .tono-gris { --tono: #a9bac4; --tono-fondo: #1d262c; }
 
-/* Mapas: el mosaico de OpenStreetMap se oscurece; las capas de riesgo y los marcadores quedan con sus colores */
-:root[data-tema="oscuro"] .leaflet-container { background: #0f1a1f; }
-:root[data-tema="oscuro"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.88) saturate(.6); }
+/* Mapas: el mosaico de OpenStreetMap queda con sus colores normales; solo los controles siguen el modo */
 :root[data-tema="oscuro"] .leaflet-popup-content-wrapper,
 :root[data-tema="oscuro"] .leaflet-popup-tip,
 :root[data-tema="oscuro"] .leaflet-bar a,
@@ -37,6 +35,13 @@
 :root[data-tema="oscuro"] .leaflet-bar a:hover { background: #24363f; }
 :root[data-tema="oscuro"] .leaflet-control-attribution { color: #93abb2; background: rgb(15 26 31 / 80%); }
 :root[data-tema="oscuro"] .leaflet-control-attribution a { color: #7cb8de; }
+
+/* Módulo 3: variables del panel tipo visor */
+:root[data-tema="oscuro"] .ps {
+  --ps-azul-panel: #4f93b5;
+  --ps-borde: #2c3f48;
+  --ps-fondo-panel: #1b2a31;
+}
 
 /* Botón para cambiar de modo */
 .boton-tema {
