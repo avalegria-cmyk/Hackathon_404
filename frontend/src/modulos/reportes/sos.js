@@ -177,6 +177,28 @@ export async function desactivarAvisos() {
 export const sosCercanos = ({ lat, lon }) => api(`/reportes/sos/cercanos?lat=${lat}&lon=${lon}`);
 export const verSos = (id) => api(`/reportes/sos/${encodeURIComponent(id)}`);
 export const sosDelPanel = () => api('/reportes/sos/activos');
+// SOS que este dispositivo quitó de sus listas con "Limpiar" (se olvidan solos pasadas 48 h)
+const CLAVE_OCULTOS = 'sos:ocultos';
+export const leerOcultos = () => {
+  try {
+    const lista = JSON.parse(localStorage.getItem(CLAVE_OCULTOS)) ?? [];
+    return new Set(lista.filter((o) => Date.now() - o.en < 48 * 3600 * 1000).map((o) => o.id));
+  } catch {
+    return new Set();
+  }
+};
+export const ocultarSos = (ids) => {
+  const ahora = Date.now();
+  let lista = [];
+  try {
+    lista = (JSON.parse(localStorage.getItem(CLAVE_OCULTOS)) ?? []).filter((o) => ahora - o.en < 48 * 3600 * 1000);
+  } catch {
+    // lista dañada: se empieza de nuevo
+  }
+  const nuevos = ids.filter((id) => !lista.some((o) => o.id === id)).map((id) => ({ id, en: ahora }));
+  localStorage.setItem(CLAVE_OCULTOS, JSON.stringify([...lista, ...nuevos].slice(-500)));
+};
+
 export const atenderSos = (id) => api(`/reportes/sos/${encodeURIComponent(id)}/atendido`, { method: 'PATCH' });
 
 export const formatoDistancia = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
