@@ -222,8 +222,6 @@
 .sos-cercanos-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 10px 14px; color: var(--t-7a8d97); border: 1px dashed var(--b-f3d3cf); border-radius: 12px; font-size: 13px; }
 .sos-cercanos-estado .texto-boton, .sos-malla .texto-boton { padding: 0; color: var(--t-a33a2e); border: 0; background: none; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .sos-cercanos h2 svg { vertical-align: -2px; }
-.sos-cercanos li a { display: flex; width: 100%; align-items: center; gap: 10px; padding: 10px 12px; color: var(--t-26273a); border: 1px solid var(--b-f3d3cf); border-radius: 12px; background: var(--f-fdf1ef); text-decoration: none; }
-.sos-cercanos li a > span:nth-child(2) { display: grid; min-width: 0; flex: 1; gap: 2px; }
 .sos-malla { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; color: var(--t-7a8d97); border: 1px dashed var(--b-f3d3cf); border-radius: 12px; font-size: 13px; }
 .sos-malla > span { display: grid; flex: 1; gap: 2px; }
 .sos-malla small { color: var(--t-7a8d97); font-size: 12px; }
@@ -237,6 +235,11 @@
 .sos-detalle-cabecera h2 { margin: 0; color: var(--t-26273a); font-size: 18px; }
 .sos-detalle-cabecera p { display: flex; align-items: center; gap: 4px; margin: 3px 0 0; color: var(--t-7a8d97); font-size: 12px; }
 .sos-detalle-icono { display: grid; width: 46px; height: 46px; flex: 0 0 auto; place-items: center; color: var(--t-ffffff); border-radius: 50%; background: var(--f-d64545); font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+.sos-via-malla svg { margin-right: 6px; vertical-align: -2px; }
+.sos-via-malla { display: block; margin: 0; padding: 8px 12px; color: var(--t-26273a); border-radius: 10px; background: var(--f-fdf1ef); font-size: 12px; font-weight: 600; }
+.sos-coordenadas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--t-7a8d97); font-size: 13px; }
+.sos-coordenadas code { color: var(--t-26273a); font-size: 13px; font-weight: 600; }
+.sos-coordenadas .texto-boton { display: inline-flex; align-items: center; gap: 4px; padding: 0; color: var(--t-a33a2e); border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; }
 .sos-atendido { margin: 0; padding: 8px 12px; color: var(--t-2f7a55); border-radius: 10px; background: var(--f-e6f6ed); font-size: 12px; font-weight: 650; }
 .sos-mensaje { margin: 0; padding: 10px 14px; color: var(--t-33495a); border-left: 3px solid var(--b-d64545); border-radius: 0 10px 10px 0; background: var(--f-fdf1ef); font-size: 14px; font-style: italic; }
 .sos-datos { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; color: var(--t-33495a); font-size: 12px; list-style: none; }

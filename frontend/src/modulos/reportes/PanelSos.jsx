@@ -38,6 +38,7 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
   const [enviados, setEnviados] = useState(leerSos);
   const [malla, setMalla] = useState(estadoMalla);
   const [porMalla, setPorMalla] = useState(leerRecibidos);
+  const [abiertoMalla, setAbiertoMalla] = useState(null);
   const [avisos, setAvisos] = useState('cargando');
   const [errorAvisos, setErrorAvisos] = useState('');
   const [cercanos, setCercanos] = useState([]);
@@ -142,6 +143,9 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
   return (
     <div className="sos-zona">
       {abierto && <DetalleSos id={abierto} alCerrar={cerrarDetalle} />}
+      {abiertoMalla && porMalla.some((s) => s.id === abiertoMalla) && (
+        <DetalleSos local={porMalla.find((s) => s.id === abiertoMalla)} alCerrar={() => setAbiertoMalla(null)} />
+      )}
 
       {porMalla.length > 0 && (
         <section className="surface sos-cercanos" aria-labelledby="sos-malla-titulo">
@@ -149,14 +153,14 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
           <ul>
             {porMalla.map((s) => (
               <li key={s.id}>
-                <a href={`geo:${s.ubicacion.lat},${s.ubicacion.lon}?q=${s.ubicacion.lat},${s.ubicacion.lon}(SOS)`}>
+                <button type="button" onClick={() => { setAbiertoMalla(s.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                   <span className="sos-punto" aria-hidden="true" />
                   <span>
                     <strong>{s.personas === 1 ? '1 persona' : `${s.personas} personas`} · {s.saltos} {s.saltos === 1 ? 'salto' : 'saltos'}</strong>
-                    <small>{haceCuanto(s.recibido_en)} · {s.entregado ? 'ya llegó al operador' : 'buscando un celular con internet'}{s.mensaje ? ` · “${s.mensaje}”` : ''}</small>
+                    <small>{haceCuanto(s.recibido_en)}{s.dispositivo ? ` · desde un ${s.dispositivo}` : ''}{s.ubicacion.precision_m ? ` · GPS ±${s.ubicacion.precision_m} m` : ''} · {s.entregado ? 'ya llegó al operador' : 'buscando un celular con internet'}{s.mensaje ? ` · “${s.mensaje}”` : ''}</small>
                   </span>
                   <MapPin size={18} aria-hidden="true" />
-                </a>
+                </button>
               </li>
             ))}
           </ul>
