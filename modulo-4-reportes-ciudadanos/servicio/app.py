@@ -1,4 +1,5 @@
 """Rutas del microservicio de reportes ciudadanos (módulo 4)."""
+import hmac
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
@@ -98,7 +99,7 @@ class SosEntrada(BaseModel):
     personas: int = Field(default=1, ge=1, le=50)
     mensaje: str | None = Field(default=None, max_length=140)
     creado_en: datetime
-    canal: Literal["internet", "mesh"] = "internet"
+    canal: Literal["internet", "mesh", "nodo"] = "internet"  # nodo: botón SOS de la estación ESP32
     saltos: int = Field(default=0, ge=0, le=20)
     endpoint: str | None = Field(default=None, max_length=1000)  # la suscripción de quien pide ayuda: a él no se le avisa
 
@@ -140,6 +141,7 @@ ROLES_OPERADOR = {"OPERADOR", "ADMIN"}
 
 # Reportes sin cuenta: se permiten para emergencias, pero con límite por dirección IP para frenar el spam
 ANONIMO = "anonimo"
+ESTACION = "Estación comunitaria (ESP32)"
 LIMITE_ANONIMOS = 5
 VENTANA_ANONIMOS = 600  # segundos
 
@@ -149,7 +151,8 @@ class ErrorHttp(Exception):
         self.estado, self.mensaje = estado, mensaje
 
 
-def crear_app(validador: Validador, almacen: Almacen, secreto: str, avisador: Avisador | None = None) -> FastAPI:
+def crear_app(validador: Validador, almacen: Almacen, secreto: str, avisador: Avisador | None = None,
+              clave_dispositivo: str = "") -> FastAPI:
     app = FastAPI(title="Reportes ciudadanos", docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
 
     @app.exception_handler(ErrorHttp)
@@ -188,6 +191,11 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str, avisador: Av
         cola.append(ahora)
         if len(recientes) > 10_000:
             recientes.clear()
+
+    def es_estacion(request: Request) -> bool:
+        """El módulo de alertas reenvía el botón SOS de la estación ESP32 con la clave del dispositivo."""
+        recibida = request.headers.get("x-clave-dispositivo", "")
+        return bool(clave_dispositivo) and hmac.compare_digest(recibida.encode(), clave_dispositivo.encode())
 
     def operador(request: Request) -> dict:
         datos = usuario(request)
@@ -264,12 +272,15 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str, avisador: Av
         existente = almacen.buscar_sos(s.id)
         if existente:
             return JSONResponse(con_lugar(existente), status_code=200)
-        if not quien:
+        estacion = s.canal == "nodo"
+        if estacion and not es_estacion(request):
+            raise ErrorHttp(401, "Clave de dispositivo incorrecta")
+        if not quien and not estacion:
             limitar_anonimo(request)
         u = s.ubicacion
         almacen.guardar_sos({
-            "id": s.id, "usuario_id": str(quien["sub"]) if quien else ANONIMO,
-            "usuario_nombre": quien.get("nombre") if quien else None,
+            "id": s.id, "usuario_id": str(quien["sub"]) if quien else "estacion" if estacion else ANONIMO,
+            "usuario_nombre": quien.get("nombre") if quien else ESTACION if estacion else None,
             "lat": u.lat, "lon": u.lon, "precision_m": u.precision_m, "personas": s.personas, "mensaje": s.mensaje,
             "cod_parroquia": validador.parroquia_cercana(u.lat, u.lon), "creado_en": s.creado_en.isoformat(),
             "canal": s.canal, "saltos": s.saltos,

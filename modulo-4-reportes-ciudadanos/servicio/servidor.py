@@ -31,4 +31,5 @@ app = crear_app(
     Almacen(os.environ.get("DB_PATH", str(RAIZ / "datos" / "reportes.db"))),
     secreto,
     avisador,
+    os.environ.get("CLAVE_DISPOSITIVO", ""),
 )

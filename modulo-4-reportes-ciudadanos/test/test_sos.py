@@ -218,3 +218,28 @@ def test_el_aviso_va_cifrado_y_firmado_como_lo_pide_el_navegador():
     claro = json.loads(http_ece.decrypt(capturado["data"], private_key=celular, auth_secret=secreto, version="aes128gcm"))
     assert claro == {"tipo": "sos", "id": "x1234567", "personas": 2, "distancia_m": 850}
     assert capturado["headers"]["Urgency"] == "high" and capturado["headers"]["Authorization"].startswith("vapid t=")
+
+
+def test_sos_de_la_estacion_esp32(validador, almacen, envio):
+    """El módulo de alertas reenvía el botón SOS de la estación con la clave del dispositivo, sin límite por IP."""
+    avisador = Avisador(generar_claves()[0], enviar=envio)
+    c = TestClient(crear_app(validador, almacen, SECRETO, avisador, clave_dispositivo="clave-estacion"))
+    clave = {"X-Clave-Dispositivo": "clave-estacion"}
+
+    assert c.post("/api/reportes/sos", json=sos(canal="nodo")).status_code == 401
+    assert c.post("/api/reportes/sos", json=sos(canal="nodo"), headers={"X-Clave-Dispositivo": "otra"}).status_code == 401
+
+    for _ in range(8):  # más que el límite de SOS sin cuenta
+        r = c.post("/api/reportes/sos", json=sos(canal="nodo"), headers=clave)
+        assert r.status_code == 201
+    assert r.json()["canal"] == "nodo"
+
+    activo = almacen.buscar_sos(r.json()["id"], operador=True)
+    assert activo["usuario_nombre"] == "Estación comunitaria (ESP32)"
+    cercanos = c.get(f"/api/reportes/sos/cercanos?lat={LAT}&lon={LON}").json()["sos"]
+    assert any(s["id"] == activo["id"] for s in cercanos)
+
+
+def test_sin_clave_configurada_no_se_acepta_la_estacion(validador):
+    c = TestClient(crear_app(validador, Almacen(":memory:"), SECRETO))
+    assert c.post("/api/reportes/sos", json=sos(canal="nodo"), headers={"X-Clave-Dispositivo": ""}).status_code == 401
