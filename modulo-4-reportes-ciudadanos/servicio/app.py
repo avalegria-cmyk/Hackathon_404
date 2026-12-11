@@ -143,6 +143,9 @@ ROLES_OPERADOR = {"OPERADOR", "ADMIN"}
 ANONIMO = "anonimo"
 ESTACION = "Estación comunitaria (ESP32)"
 LIMITE_ANONIMOS = 5
+# Los SOS que entrega la red mesh llegan sin cuenta y varios pueden salir por el mismo celular con internet:
+# tienen su propio límite, más amplio (el mismo id llegando por dos caminos no cuenta dos veces: ya existe)
+LIMITE_MESH = 30
 VENTANA_ANONIMOS = 600  # segundos
 
 
@@ -179,14 +182,15 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str, avisador: Av
 
     recientes: dict[str, deque] = defaultdict(deque)
 
-    def limitar_anonimo(request: Request) -> None:
+    def limitar_anonimo(request: Request, canal: str = "internet") -> None:
         # Detrás de Nginx la IP real llega en X-Real-IP
         ip = request.headers.get("x-real-ip") or (request.client.host if request.client else "desconocida")
+        limite = LIMITE_MESH if canal == "mesh" else LIMITE_ANONIMOS
         ahora = time.monotonic()
-        cola = recientes[ip]
+        cola = recientes[f"{canal}:{ip}"]
         while cola and ahora - cola[0] > VENTANA_ANONIMOS:
             cola.popleft()
-        if len(cola) >= LIMITE_ANONIMOS:
+        if len(cola) >= limite:
             raise ErrorHttp(429, "Demasiados reportes sin cuenta desde esta conexión. Espera unos minutos o inicia sesión.")
         cola.append(ahora)
         if len(recientes) > 10_000:
@@ -276,7 +280,7 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str, avisador: Av
         if estacion and not es_estacion(request):
             raise ErrorHttp(401, "Clave de dispositivo incorrecta")
         if not quien and not estacion:
-            limitar_anonimo(request)
+            limitar_anonimo(request, s.canal)
         u = s.ubicacion
         almacen.guardar_sos({
             "id": s.id, "usuario_id": str(quien["sub"]) if quien else "estacion" if estacion else ANONIMO,
