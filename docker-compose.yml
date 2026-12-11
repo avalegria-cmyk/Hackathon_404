@@ -110,6 +110,9 @@ services:
     environment:
       <<: *entorno-modulo
       PORT: 4004
+      # Avisos de SOS a celulares cercanos (opcional): sin esta clave el SOS solo llega al operador
+      VAPID_PRIVADA: ${VAPID_PRIVADA:-}
+      VAPID_CONTACTO: ${VAPID_CONTACTO:-}
     # Los reportes se guardan en SQLite dentro de este volumen
     volumes:
       - datos-reportes:/app/datos
