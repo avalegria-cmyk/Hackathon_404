@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, BellOff, ChevronRight, CircleCheck, Clock, LoaderCircle, MapPin, WifiOff } from 'lucide-react';
+import { Bell, BellOff, ChevronRight, CircleCheck, Clock, LoaderCircle, MapPin, Radio, WifiOff } from 'lucide-react';
+import { alCambiarMalla, estadoMalla, leerRecibidos, mallaSoportada } from './malla.js';
 import DetalleSos from './DetalleSos.jsx';
 import { leerGps } from './ubicacion.js';
 import { esApp } from '../../servidor.js';
@@ -35,6 +36,8 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
   const [fase, setFase] = useState('listo'); // listo | presionando | ubicando | enviando
   const [error, setError] = useState('');
   const [enviados, setEnviados] = useState(leerSos);
+  const [malla, setMalla] = useState(estadoMalla);
+  const [porMalla, setPorMalla] = useState(leerRecibidos);
   const [avisos, setAvisos] = useState('cargando');
   const [errorAvisos, setErrorAvisos] = useState('');
   const [cercanos, setCercanos] = useState([]);
@@ -47,11 +50,12 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
   useEffect(() => {
     const refrescar = () => setEnviados(leerSos());
     const quitar = alCambiarSos(refrescar);
+    const quitarMalla = alCambiarMalla(() => { setMalla(estadoMalla()); setPorMalla(leerRecibidos()); });
     const conectado = () => sincronizarSos();
     window.addEventListener('online', conectado);
     sincronizarSos();
     estadoAvisos().then(setAvisos).catch(() => setAvisos('no_soportado'));
-    return () => { quitar(); window.removeEventListener('online', conectado); };
+    return () => { quitar(); quitarMalla(); window.removeEventListener('online', conectado); };
   }, []);
 
   // SOS cercanos: se revisan cada minuto si ya hay permiso de ubicación
@@ -139,6 +143,26 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
     <div className="sos-zona">
       {abierto && <DetalleSos id={abierto} alCerrar={cerrarDetalle} />}
 
+      {porMalla.length > 0 && (
+        <section className="surface sos-cercanos" aria-labelledby="sos-malla-titulo">
+          <h2 id="sos-malla-titulo"><Radio size={16} aria-hidden="true" /> Llegaron por la red mesh</h2>
+          <ul>
+            {porMalla.map((s) => (
+              <li key={s.id}>
+                <a href={`geo:${s.ubicacion.lat},${s.ubicacion.lon}?q=${s.ubicacion.lat},${s.ubicacion.lon}(SOS)`}>
+                  <span className="sos-punto" aria-hidden="true" />
+                  <span>
+                    <strong>{s.personas === 1 ? '1 persona' : `${s.personas} personas`} · {s.saltos} {s.saltos === 1 ? 'salto' : 'saltos'}</strong>
+                    <small>{haceCuanto(s.recibido_en)} · {s.entregado ? 'ya llegó al operador' : 'buscando un celular con internet'}{s.mensaje ? ` · “${s.mensaje}”` : ''}</small>
+                  </span>
+                  <MapPin size={18} aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {cercanos.length === 0 && estadoCercanos !== 'inactivo' && (
         <p className="sos-cercanos-estado" role="status">
           {estadoCercanos === 'buscando' && 'Buscando pedidos de ayuda cerca de ti…'}
@@ -210,16 +234,25 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
           {reciente.envio.estado === 'pendiente' && <WifiOff size={22} aria-hidden="true" />}
           {reciente.envio.estado === 'error' && <Clock size={22} aria-hidden="true" />}
           <div>
-            <strong>{reciente.envio.estado === 'enviado' ? 'Pedido de ayuda enviado'
+            <strong>{reciente.envio.estado === 'enviado' ? (reciente.envio.porMalla ? 'Tu SOS llegó por la red mesh' : 'Pedido de ayuda enviado')
               : reciente.envio.estado === 'pendiente' ? 'Sin señal: tu SOS está guardado' : 'No se pudo enviar el SOS'}</strong>
             <p>{reciente.envio.estado === 'enviado'
               ? 'El operador ya lo ve y avisamos a quienes están cerca. Quédate en un lugar seguro y alto; si puedes, llama al 911.'
               : reciente.envio.estado === 'pendiente'
-                ? 'Se enviará solo apenas haya conexión. Mientras tanto, busca un lugar alto y, si puedes, llama al 911.'
+                ? `Se enviará solo apenas haya conexión${malla.vecinos > 0 ? ` y ya lo pasamos por la red mesh a ${malla.vecinos} ${malla.vecinos === 1 ? 'celular cercano' : 'celulares cercanos'}` : ''}. Mientras tanto, busca un lugar alto y, si puedes, llama al 911.`
                 : `${reciente.envio.mensaje}. Llama al 911.`}</p>
             <small><MapPin size={12} aria-hidden="true" /> {haceCuanto(reciente.creado_en)} · {reciente.personas} {reciente.personas === 1 ? 'persona' : 'personas'}</small>
           </div>
         </section>
+      )}
+
+      {mallaSoportada() && (
+        <p className={`sos-malla ${malla.activa ? 'activa' : ''}`} role="status">
+          <Radio size={16} aria-hidden="true" />
+          {malla.activa
+            ? `Red mesh activa · ${malla.vecinos === 0 ? 'buscando celulares con la app cerca' : `${malla.vecinos} ${malla.vecinos === 1 ? 'celular conectado' : 'celulares conectados'}`}`
+            : 'Red mesh apagada: activa el Bluetooth y la ubicación para pasar el SOS sin internet.'}
+        </p>
       )}
 
       {avisos !== 'no_soportado' && (
