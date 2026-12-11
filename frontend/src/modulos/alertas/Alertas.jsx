@@ -54,7 +54,7 @@ export default function Alertas({ modulo, alIrPuntoSeguro }) {
   useEffect(() => {
     const leer = () => api('/alertas/nodo').then(setNodo, () => setNodo(null));
     leer();
-    const intervalo = setInterval(leer, 15000);
+    const intervalo = setInterval(leer, 5000);
     return () => clearInterval(intervalo);
   }, []);
 
@@ -122,6 +122,23 @@ export default function Alertas({ modulo, alIrPuntoSeguro }) {
     <>
       <Encabezado icono={modulo.icono} titulo={modulo.nombre} />
 
+      {nodo && nodo.nivel !== 'bajo' && (
+        <section className={`mi-zona surface nivel-${nodo.nivel}`} role="alert">
+          <div className="mi-zona-fila">
+            <span className="mi-zona-icono"><Siren size={22} aria-hidden="true" /></span>
+            <div>
+              <p className="mi-zona-nivel">{NIVEL[nodo.nivel].nombre} · Estación comunitaria</p>
+              <ul className="mi-zona-motivos">{nodo.motivos.map((m) => <li key={m}>{m}</li>)}</ul>
+            </div>
+            <div className="mi-zona-botones">
+              <button type="button" className="button button-secondary" onClick={verEstacion}>
+                <RadioTower size={16} aria-hidden="true" /> Ver la estación
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+      
       <section className={`mi-zona surface nivel-${miZona?.nivel ?? 'ninguno'}`} aria-live="polite">
         {!ubicacion && (
           <div className="mi-zona-fila">
