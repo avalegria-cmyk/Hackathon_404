@@ -1,5 +1,7 @@
 package ec.hackathon404.alertatemprana;
 
+import android.os.Handler;
+import android.os.Looper;
 import androidx.annotation.NonNull;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -21,6 +23,7 @@ import com.google.android.gms.nearby.connection.PayloadTransferUpdate;
 import com.google.android.gms.nearby.connection.Strategy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,10 +39,16 @@ public class MallaPlugin extends Plugin {
 
     private static final String SERVICIO = "ec.hackathon404.alertatemprana.malla";
     private static final int LIMITE_BYTES = 16 * 1024;
+    private static final long ESPERA_MS = 4000;
+    private static final int MAX_INTENTOS = 5;
 
     private ConnectionsClient cliente;
     private final Set<String> conectados = ConcurrentHashMap.newKeySet();
     private final Set<String> conectando = ConcurrentHashMap.newKeySet();
+    /** Celulares vistos y no conectados todavía: id -> nombre (para reintentar). */
+    private final Map<String, String> encontrados = new ConcurrentHashMap<>();
+    private final Map<String, Integer> intentos = new ConcurrentHashMap<>();
+    private final Handler hilo = new Handler(Looper.getMainLooper());
     private String nombre;
     private volatile boolean activa = false;
 
@@ -104,19 +113,26 @@ public class MallaPlugin extends Plugin {
     private final EndpointDiscoveryCallback descubrimiento = new EndpointDiscoveryCallback() {
         @Override
         public void onEndpointFound(@NonNull String id, @NonNull DiscoveredEndpointInfo info) {
-            if (!SERVICIO.equals(info.getServiceId()) || conectados.contains(id) || !conectando.add(id)) return;
-            cliente.requestConnection(nombre, id, conexiones).addOnFailureListener(e -> conectando.remove(id));
+            if (!SERVICIO.equals(info.getServiceId())) return;
+            encontrados.put(id, info.getEndpointName());
+            intentos.put(id, 0);
+            // Los dos celulares se descubren a la vez: si ambos piden la conexión al mismo tiempo, Nearby
+            // rechaza las dos. Pide primero el de nombre menor; el otro espera y solo pide si nadie lo hizo.
+            boolean primero = nombre.compareTo(info.getEndpointName()) < 0;
+            programar(id, primero ? 0 : ESPERA_MS);
         }
 
         @Override
         public void onEndpointLost(@NonNull String id) {
-            conectando.remove(id);
+            encontrados.remove(id);
+            intentos.remove(id);
         }
     };
 
     private final ConnectionLifecycleCallback conexiones = new ConnectionLifecycleCallback() {
         @Override
         public void onConnectionInitiated(@NonNull String id, @NonNull ConnectionInfo info) {
+            conectando.add(id);
             cliente.acceptConnection(id, datosRecibidos);
         }
 
@@ -125,7 +141,10 @@ public class MallaPlugin extends Plugin {
             conectando.remove(id);
             if (resultado.getStatus().isSuccess()) {
                 conectados.add(id);
+                intentos.remove(id);
                 avisarVecinos(id);
+            } else {
+                reintentar(id);
             }
         }
 
@@ -133,6 +152,11 @@ public class MallaPlugin extends Plugin {
         public void onDisconnected(@NonNull String id) {
             conectados.remove(id);
             avisarVecinos(null);
+            // Si sigue cerca (se alejó un momento), se vuelve a conectar
+            if (encontrados.containsKey(id)) {
+                intentos.put(id, 0);
+                reintentar(id);
+            }
         }
     };
 
@@ -153,6 +177,27 @@ public class MallaPlugin extends Plugin {
         }
     };
 
+    private void programar(String id, long esperaMs) {
+        hilo.postDelayed(() -> pedirConexion(id), esperaMs);
+    }
+
+    private void pedirConexion(String id) {
+        if (!activa || !encontrados.containsKey(id) || conectados.contains(id) || !conectando.add(id)) return;
+        cliente.requestConnection(nombre, id, conexiones).addOnFailureListener(e -> {
+            conectando.remove(id);
+            reintentar(id);
+        });
+    }
+
+    /** Otro intento en unos segundos, con una espera al azar para no volver a chocar. */
+    private void reintentar(String id) {
+        if (!encontrados.containsKey(id) || conectados.contains(id)) return;
+        int n = intentos.getOrDefault(id, 0) + 1;
+        if (n > MAX_INTENTOS) return;
+        intentos.put(id, n);
+        programar(id, ESPERA_MS / 2 + (long) (Math.random() * ESPERA_MS * n));
+    }
+
     /** nuevo: el celular que se acaba de conectar (la app le reenvía lo pendiente). */
     private void avisarVecinos(String nuevo) {
         JSObject r = estadoActual();
@@ -172,8 +217,11 @@ public class MallaPlugin extends Plugin {
         cliente.stopAllEndpoints();
         cliente.stopAdvertising();
         cliente.stopDiscovery();
+        hilo.removeCallbacksAndMessages(null);
         conectados.clear();
         conectando.clear();
+        encontrados.clear();
+        intentos.clear();
         activa = false;
     }
 
