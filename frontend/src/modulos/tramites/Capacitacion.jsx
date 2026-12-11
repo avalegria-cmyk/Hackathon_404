@@ -3,6 +3,7 @@ import { CircleCheck, CircleX } from 'lucide-react';
 import { tramitesApi } from './api.js';
 import { useCarga } from './useCarga.js';
 import { Cargando, ErrorCaja, IconoDato } from './Comunes.jsx';
+import { urlServidor } from '../../servidor.js';
 
 const FASES = [
   { id: 'ANTES', nombre: 'Antes', detalle: 'Prepárese' },
@@ -69,8 +70,8 @@ export default function Capacitacion({ faseInicial }) {
           <h2 id="tr-video-titulo">{video.titulo}</h2>
           <p>{video.descripcion}</p>
           <video key={video.src} controls playsInline preload="metadata" aria-label={video.titulo}>
-            <source src={video.src} type="video/mp4" />
-            Tu navegador no puede reproducir este video. <a href={video.src}>Ábrelo aquí</a>.
+            <source src={`${urlServidor()}${video.src}`} type="video/mp4" />
+            Tu navegador no puede reproducir este video. <a href={`${urlServidor()}${video.src}`}>Ábrelo aquí</a>.
           </video>
         </section>
       ) : null}

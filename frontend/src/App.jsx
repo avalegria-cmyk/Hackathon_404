@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, borrarSesion, guardarSesion, leerSesion } from './api.js';
 import BotonTema from './components/BotonTema.jsx';
+import ConfigServidor from './components/ConfigServidor.jsx';
+import { servidorConfigurado } from './servidor.js';
 import useBarraVisible from './hooks/useBarraVisible.js';
 import useSosAbierto from './hooks/useSosAbierto.js';
 import Icon from './components/Icon.jsx';
@@ -26,6 +28,7 @@ const SECCIONES = [
 
 export default function App() {
   const [sesion, setSesion] = useState(leerSesion);
+  const servidorListo = servidorConfigurado(); // en la APK, hasta que se elige el servidor
   const [cargando, setCargando] = useState(() => Boolean(leerSesion()));
   const [seccion, setSeccion] = useState('inicio');
   const [desdeAlerta, setDesdeAlerta] = useState(null); // ubicación con la que el módulo 1 abre el 3
@@ -79,6 +82,7 @@ export default function App() {
     setCargando(false);
   };
 
+  if (!servidorListo) return <ConfigServidor alListo={() => window.location.reload()} />;
   if (!sesion) return <Inicio alEntrar={entrar} aviso={aviso} />;
   const { nombre, rol } = sesion.usuario;
   if (cargando) return <PantallaCarga nombre={nombre} />;

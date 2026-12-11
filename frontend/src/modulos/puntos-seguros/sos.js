@@ -1,4 +1,5 @@
 import { leerSesion } from '../../api.js';
+import { urlServidor } from '../../servidor.js';
 
 // Botón de pánico. La alerta se guarda primero en el celular y se envía apenas haya cómo:
 //   1. Con internet: directo a /api/puntos-seguros/sos
@@ -6,7 +7,6 @@ import { leerSesion } from '../../api.js';
 //      (Bluetooth / Wi-Fi Direct) con paquetesParaMesh() y recibirDeMesh(); el primero que tenga internet
 //      la entrega en /api/puntos-seguros/sos/relevo. El formato y las precauciones están en el README del módulo.
 
-const API_URL = import.meta.env.VITE_API_URL || '';
 const CLAVE = 'puntos-seguros:sos';
 const CLAVE_EQUIPO = 'puntos-seguros:equipo';
 const EVENTO = 'sos-cambio';
@@ -98,7 +98,7 @@ async function enviar(alerta) {
   const { estado, respuesta, error, ...paquete } = alerta; // eslint-disable-line no-unused-vars
   let r;
   try {
-    r = await fetch(`${API_URL}/api/puntos-seguros/sos`, {
+    r = await fetch(`${urlServidor()}/api/puntos-seguros/sos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(sesion ? { Authorization: `Bearer ${sesion.token}` } : {}) },
       body: JSON.stringify(paquete),
@@ -131,7 +131,7 @@ export async function sincronizarSos() {
     // Estado que pone el operador (por ejemplo, "brigada en camino")
     for (const a of leer().filter((s) => s.estado === 'enviada')) {
       // eslint-disable-next-line no-await-in-loop
-      const r = await fetch(`${API_URL}/api/puntos-seguros/sos/${a.id}`).catch(() => null);
+      const r = await fetch(`${urlServidor()}/api/puntos-seguros/sos/${a.id}`).catch(() => null);
       if (r?.ok) {
         const d = await r.json(); // eslint-disable-line no-await-in-loop
         actualizar(a.id, { seguimiento: { estado: d.estado, nota: d.nota, actualizado: d.actualizado } });
@@ -164,7 +164,7 @@ export async function entregarRelevos() {
   const ajenas = leer().filter((s) => s.ajena && s.estado === 'pendiente');
   if (!ajenas.length) return;
   try {
-    const r = await fetch(`${API_URL}/api/puntos-seguros/sos/relevo`, {
+    const r = await fetch(`${urlServidor()}/api/puntos-seguros/sos/relevo`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ paquetes: ajenas.map(({ estado, ajena, ...p }) => p) }), // eslint-disable-line no-unused-vars

@@ -427,3 +427,12 @@ html { scroll-padding-top: 80px; }
 .reporte-volver { font-size: 13px; }
 .reporte-sin-cuenta { margin: 0; padding: 12px 14px; color: var(--t-4b6573); border: 1px solid var(--b-d7e8ef); border-radius: 12px; background: var(--f-ffffff); font-size: 12px; line-height: 1.6; }
 .modulo-icono + h3 { margin-top: 16px !important; }
+
+/* Solo en la APK: elegir el servidor */
+.config-servidor { display: grid; min-height: 100vh; align-content: center; justify-items: center; gap: 22px; padding: 24px 18px; }
+.config-servidor-tarjeta { display: grid; width: min(100%, 420px); gap: 14px; padding: 24px 22px; }
+.config-servidor-tarjeta h1 { margin: 0; color: var(--t-26273a); font-size: 21px; }
+.config-servidor-tarjeta p { margin: 0; color: var(--t-7a8d97); font-size: 13px; line-height: 1.5; }
+.config-servidor-icono { display: grid; width: 46px; height: 46px; place-items: center; color: var(--t-ffffff); border-radius: 14px; background: var(--f-548eaa); }
+.config-servidor-tarjeta .button { min-height: 44px; }
+.cambiar-servidor { display: block; margin: 6px auto 0; font-size: 11px; }
