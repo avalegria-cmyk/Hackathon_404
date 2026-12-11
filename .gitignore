@@ -23,3 +23,5 @@ modulo-1-alerta-temprana/datos/
 modulo-1-alerta-temprana/entrenamiento/.venv/
 dist-app/
 *.apk
+# APK de prueba publicada para instalar (generada desde el último commit)
+!apk/AlertaTemprana.apk
