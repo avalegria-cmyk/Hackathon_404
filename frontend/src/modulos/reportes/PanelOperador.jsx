@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CircleCheck, CircleX, MapPin, RefreshCw, TriangleAlert, Users } from 'lucide-react';
 import { api } from '../../api.js';
 import { AFECTACIONES, GRAVEDADES, buscarCategoria } from './catalogo.js';
+import SosOperador from './SosOperador.jsx';
 
 const FILTROS = [
   { id: 'en_revision', nombre: 'En revisión' },
@@ -51,6 +52,7 @@ export default function PanelOperador() {
 
   return (
     <section className="panel-operador">
+      <SosOperador />
       <div className="panel-barra">
         <div className="opciones-chips" role="group" aria-label="Qué reportes ver">
           <button type="button" className={`chip ${vista === 'pendientes' ? 'activa' : ''}`} aria-pressed={vista === 'pendientes'} onClick={() => setVista('pendientes')}>Por revisar</button>
