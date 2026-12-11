@@ -4,22 +4,29 @@ import Icon from '../components/Icon.jsx';
 import Marca from '../components/Marca.jsx';
 import { MODULOS } from '../modulos.js';
 import Alertas from '../modulos/alertas/Alertas.jsx';
+import PuntosSeguros from '../modulos/puntos-seguros/PuntosSeguros.jsx';
 import Reportes from '../modulos/reportes/Reportes.jsx';
-
-const MODULO_REPORTES = MODULOS.find((m) => m.id === 'reportes');
-const MODULO_ALERTAS = MODULOS.find((m) => m.id === 'alertas');
+import TramitesModulo from '../modulos/tramites/TramitesModulo.jsx';
 
 const ANIO = new Date().getFullYear();
 // Módulos que se abren sin cuenta y el texto de su botón
-const PUBLICOS = { alertas: 'Ver el mapa de alertas →', reportes: 'Reportar sin cuenta →' };
+const PUBLICOS = {
+  alertas: 'Ver el mapa de alertas →',
+  tramites: 'Ver trámites y capacitación →',
+  'puntos-seguros': 'Ver puntos seguros →',
+  reportes: 'Reportar sin cuenta →',
+};
+// Pantalla de cada módulo público
+const PANTALLAS = { alertas: Alertas, tramites: TramitesModulo, 'puntos-seguros': PuntosSeguros, reportes: Reportes };
 
 // Página pública: presenta el sistema; para entrar se inicia sesión o se crea una cuenta
 export default function Inicio({ alEntrar, aviso }) {
   // Si la sesión venció, el panel aparece abierto con el aviso
   const [acceso, setAcceso] = useState(aviso ? 'login' : null);
   const botonCuenta = useRef(null);
-  // Módulos abiertos sin cuenta (reporte de emergencia y mapa de alertas): se abren aquí mismo
+  // Los módulos se abren sin cuenta aquí mismo; las partes de operador o administrador piden iniciar sesión
   const [abierto, setAbierto] = useState(null);
+  const Pantalla = PANTALLAS[abierto];
   const abrir = (id) => { setAbierto(id); window.scrollTo(0, 0); };
   const abrirReporte = () => abrir('reportes');
 
@@ -43,19 +50,16 @@ export default function Inicio({ alEntrar, aviso }) {
         </div>
       </header>
 
-      {abierto === 'alertas' ? (
+      {Pantalla ? (
         <main className="tienda-main reporte-publico">
           <button type="button" className="enlace reporte-volver" onClick={() => setAbierto(null)}>← Volver al inicio</button>
-          <Alertas modulo={MODULO_ALERTAS} />
-        </main>
-      ) : abierto === 'reportes' ? (
-        <main className="tienda-main reporte-publico">
-          <button type="button" className="enlace reporte-volver" onClick={() => setAbierto(null)}>← Volver al inicio</button>
-          <p className="reporte-sin-cuenta" role="note">
-            Estás reportando <strong>sin cuenta</strong>: tu reporte llega a un operador para que lo revise.
-            Si creas una cuenta, podrás seguirlo desde cualquier celular.
-          </p>
-          <Reportes modulo={MODULO_REPORTES} />
+          {abierto === 'reportes' && (
+            <p className="reporte-sin-cuenta" role="note">
+              Estás reportando <strong>sin cuenta</strong>: tu reporte llega a un operador para que lo revise.
+              Si creas una cuenta, podrás seguirlo desde cualquier celular.
+            </p>
+          )}
+          <Pantalla modulo={MODULOS.find((m) => m.id === abierto)} />
         </main>
       ) : (
       <main className="tienda-main">
