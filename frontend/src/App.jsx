@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, borrarSesion, guardarSesion, leerSesion } from './api.js';
 import BotonTema from './components/BotonTema.jsx';
 import useBarraVisible from './hooks/useBarraVisible.js';
+import useSosAbierto from './hooks/useSosAbierto.js';
 import Icon from './components/Icon.jsx';
 import Marca from './components/Marca.jsx';
 import PantallaCarga from './components/PantallaCarga.jsx';
@@ -29,6 +30,7 @@ export default function App() {
   const [seccion, setSeccion] = useState('inicio');
   const [desdeAlerta, setDesdeAlerta] = useState(null); // ubicación con la que el módulo 1 abre el 3
   const barraVisible = useBarraVisible();
+  const [sosAbierto, cerrarSos] = useSosAbierto(useCallback(() => { setSeccion('reportes'); window.scrollTo(0, 0); }, []));
 
   // En el celular el menú de módulos se desliza: el módulo abierto queda a la vista
   useEffect(() => {
@@ -140,7 +142,7 @@ export default function App() {
           {!actual.modulo && <Resumen nombre={nombre} alAbrir={setSeccion} />}
           {actual.id === 'alertas' && <Alertas modulo={actual.modulo} alIrPuntoSeguro={(pos) => { setDesdeAlerta(pos); setSeccion('puntos-seguros'); window.scrollTo(0, 0); }} />}
           {actual.id === 'puntos-seguros' && <PuntosSeguros modulo={actual.modulo} desde={desdeAlerta} />}
-          {actual.id === 'reportes' && <Reportes modulo={actual.modulo} />}
+          {actual.id === 'reportes' && <Reportes modulo={actual.modulo} sosAbierto={sosAbierto} alCerrarSos={cerrarSos} />}
           {actual.id === 'tramites' && <TramitesModulo modulo={actual.modulo} />}
           {actual.modulo && !['alertas', 'puntos-seguros', 'reportes', 'tramites'].includes(actual.id) && <Modulo modulo={actual.modulo} />}
         </div>

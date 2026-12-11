@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Acceso from '../components/Acceso.jsx';
 import BotonTema from '../components/BotonTema.jsx';
+import useSosAbierto from '../hooks/useSosAbierto.js';
 import useBarraVisible from '../hooks/useBarraVisible.js';
 import Icon from '../components/Icon.jsx';
 import Marca from '../components/Marca.jsx';
@@ -33,6 +34,8 @@ export default function Inicio({ alEntrar, aviso }) {
   const Pantalla = PANTALLAS[abierto];
   const abrir = (id) => { setAbierto(id); window.scrollTo(0, 0); };
   const abrirReporte = () => abrir('reportes');
+  // Al tocar la notificación de un SOS cercano se abre Reportes con ese pedido de ayuda
+  const [sosAbierto, cerrarSos] = useSosAbierto(useCallback(() => { setAbierto('reportes'); window.scrollTo(0, 0); }, []));
 
   return (
     <div className="tienda">
@@ -66,7 +69,8 @@ export default function Inicio({ alEntrar, aviso }) {
           )}
           <Pantalla modulo={MODULOS.find((m) => m.id === abierto)}
             {...(abierto === 'alertas' && { alIrPuntoSeguro: (pos) => { setDesdeAlerta(pos); abrir('puntos-seguros'); } })}
-            {...(abierto === 'puntos-seguros' && { desde: desdeAlerta })} />
+            {...(abierto === 'puntos-seguros' && { desde: desdeAlerta })}
+            {...(abierto === 'reportes' && { sosAbierto, alCerrarSos: cerrarSos })} />
         </main>
       ) : (
       <main className="tienda-main">
