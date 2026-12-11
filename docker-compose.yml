@@ -32,7 +32,9 @@ services:
     <<: *seguro
     build: ./frontend
     ports:
-      - "8080:8080"
+      - "${FRONTEND_PORT:-8080}:8080"
+    volumes:
+      - videos-capacitacion:/usr/share/nginx/html/videos:ro
     depends_on:
       servicio-auth:
         condition: service_healthy
@@ -64,6 +66,28 @@ services:
     environment:
       <<: *entorno-modulo
       PORT: 4002
+      DATABASE_URL: postgresql://tramites:${TRAMITES_DB_PASSWORD:-tramites-local}@db-tramites:5432/tramites_db
+    depends_on:
+      db-tramites:
+        condition: service_healthy
+
+  db-tramites:
+    image: postgres:16-alpine
+    profiles: [tramites, todos]
+    environment:
+      POSTGRES_USER: tramites
+      POSTGRES_PASSWORD: ${TRAMITES_DB_PASSWORD:-tramites-local}
+      POSTGRES_DB: tramites_db
+    volumes:
+      - datos-tramites:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tramites -d tramites_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - red-hackathon
 
   modulo-puntos-seguros:
     <<: *modulo
@@ -86,3 +110,5 @@ networks:
 
 volumes:
   datos-auth:
+  datos-tramites:
+  videos-capacitacion:
