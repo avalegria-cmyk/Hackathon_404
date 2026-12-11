@@ -85,9 +85,11 @@ const entregar = async (s) => {
         id: s.id, creado_en: s.creado_en, ubicacion: s.ubicacion, personas: s.personas, mensaje: s.mensaje, saltos: s.saltos, canal: 'mesh',
       }),
     });
-    return r.ok;
+    if (r.ok) return { ok: true };
+    const datos = await r.json().catch(() => null);
+    return { ok: false, motivo: datos?.mensaje ?? `El servidor respondió ${r.status}`, definitivo: r.status === 422 };
   } catch {
-    return false;
+    return { ok: false, motivo: 'Sin conexión con el servidor' };
   }
 };
 
@@ -104,11 +106,23 @@ const yaEntregado = async (id) => {
 };
 
 const intentarEntregar = async (s) => {
-  if (await entregar(s)) {
+  const r = await entregar(s);
+  if (r.ok) {
     await yaEntregado(s.id);
     return true;
   }
+  // Se guarda el motivo para verlo en el detalle; un SOS con datos no válidos (422) no se vuelve a intentar
+  marcarRecibido(s.id, { motivo: r.motivo, rechazado: Boolean(r.definitivo) });
   return false;
+};
+
+// El celular puente vuelve a intentar solo cada tanto (el servidor pudo estar caído o con el límite lleno)
+const entregarPendientes = async () => {
+  if (!navigator.onLine) return;
+  for (const s of leerRecibidos().filter((x) => !x.entregado && !x.rechazado)) {
+    // eslint-disable-next-line no-await-in-loop
+    await intentarEntregar(s);
+  }
 };
 
 const alRecibir = async ({ datos }) => {
@@ -128,7 +142,7 @@ const alRecibir = async ({ datos }) => {
   const { id } = m.sos;
   if (leerSos().some((s) => s.id === id) || leerRecibidos().some((s) => s.id === id)) return; // repetido
   const s = {
-    ...paquete({ ...m.sos, dispositivo: textoCorto(m.sos.dispositivo, 60), mensaje: textoCorto(m.sos.mensaje, 280) }, m.sos.saltos + 1),
+    ...paquete({ ...m.sos, dispositivo: textoCorto(m.sos.dispositivo, 60), mensaje: textoCorto(m.sos.mensaje, 140) }, m.sos.saltos + 1),
     recibido_en: new Date().toISOString(), entregado: false,
   };
   if (s.saltos > MAX_SALTOS) return;
@@ -143,7 +157,7 @@ export const difundirPendientes = async () => {
     // eslint-disable-next-line no-await-in-loop
     await enviarAVecinos({ tipo: 'sos', sos: paquete({ ...s, dispositivo: estado.nombre || null }, 0) });
   }
-  for (const s of leerRecibidos().filter((x) => !x.entregado)) {
+  for (const s of leerRecibidos().filter((x) => !x.entregado && !x.rechazado)) {
     // eslint-disable-next-line no-await-in-loop
     if (!(await intentarEntregar(s))) await enviarAVecinos({ tipo: 'sos', sos: paquete(s, s.saltos) });
   }
@@ -194,6 +208,7 @@ export async function iniciarMalla() {
   // vuelve a buscar desde cero (el Bluetooth se apagó y prendió, o se agotaron los reintentos)
   await encender();
   setInterval(async () => {
+    await entregarPendientes();
     if (!estado.activa) {
       await encender();
     } else if (estado.vecinos === 0 && estado.conectando === 0 && Date.now() - sinVecinosDesde > REINICIO_MS) {

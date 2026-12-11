@@ -96,6 +96,7 @@ export default function DetalleSos({ id, local, alCerrar }) {
         <p className="sos-via-malla"><Radio size={14} aria-hidden="true" />
           Llegó por la red mesh{sos.dispositivo ? ` desde un ${sos.dispositivo}` : ''} · {sos.saltos} {sos.saltos === 1 ? 'salto' : 'saltos'}
           {sos.entregado ? ' · ya lo ve el operador' : ' · aún no llega al operador'}
+          {!sos.entregado && sos.motivo && <small className="sos-via-malla-motivo">{sos.motivo}{sos.rechazado ? '' : ' · se vuelve a intentar solo'}</small>}
         </p>
       )}
       {sos.atendido_en && <p className="sos-atendido">Un operador ya está atendiendo este pedido.</p>}
