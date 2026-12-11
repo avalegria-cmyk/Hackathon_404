@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CloudRain, Crosshair, LoaderCircle, MapPin, RefreshCw, Search, Siren, Waves, X } from 'lucide-react';
+import { CloudRain, Crosshair, LoaderCircle, MapPin, Navigation, RefreshCw, Search, Siren, Waves, X } from 'lucide-react';
 import { api } from '../../api.js';
 import Encabezado from '../../components/Encabezado.jsx';
 import { PARROQUIAS, leerGps } from '../reportes/ubicacion.js';
@@ -17,7 +17,8 @@ const ZOOM_CERCA = 13; // se ven las calles y el río más cercano
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }) : '—');
 
 // Módulo 1 · Alerta temprana por crecida de ríos. Público: no pide cuenta
-export default function Alertas({ modulo }) {
+// alIrPuntoSeguro(ubicacion): abre el módulo 3 con la ruta al punto seguro más cercano
+export default function Alertas({ modulo, alIrPuntoSeguro }) {
   const [riesgo, setRiesgo] = useState(null);
   const [error, setError] = useState('');
   const [capas, setCapas] = useState(null);
@@ -134,9 +135,17 @@ export default function Alertas({ modulo }) {
               {miZona.motivos.length > 0 && <ul className="mi-zona-motivos">{miZona.motivos.map((m) => <li key={m}>{m}</li>)}</ul>}
               <p className="mi-zona-origen">Ubicación: {ubicacion.origen}{ubicacion.precision != null && ` (±${ubicacion.precision} m)`}</p>
             </div>
-            <button type="button" className="button button-secondary" onClick={ubicarme} disabled={buscando}>
-              <RefreshCw size={16} aria-hidden="true" /> Actualizar
-            </button>
+            <div className="mi-zona-botones">
+              {miZona.nivel === 'alto' && alIrPuntoSeguro && (
+                <button type="button" className="button button-primary boton-punto-seguro"
+                  onClick={() => alIrPuntoSeguro({ lat: ubicacion.lat, lon: ubicacion.lon, precision: ubicacion.precision })}>
+                  <Navigation size={16} aria-hidden="true" /> Ir al punto seguro más cercano
+                </button>
+              )}
+              <button type="button" className="button button-secondary" onClick={ubicarme} disabled={buscando}>
+                <RefreshCw size={16} aria-hidden="true" /> Actualizar
+              </button>
+            </div>
           </div>
         )}
       </section>

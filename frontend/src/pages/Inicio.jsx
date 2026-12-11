@@ -27,6 +27,7 @@ export default function Inicio({ alEntrar, aviso }) {
   const botonCuenta = useRef(null);
   // Los módulos se abren sin cuenta aquí mismo; las partes de operador o administrador piden iniciar sesión
   const [abierto, setAbierto] = useState(null);
+  const [desdeAlerta, setDesdeAlerta] = useState(null); // ubicación con la que el módulo 1 abre el 3
   const Pantalla = PANTALLAS[abierto];
   const abrir = (id) => { setAbierto(id); window.scrollTo(0, 0); };
   const abrirReporte = () => abrir('reportes');
@@ -61,7 +62,9 @@ export default function Inicio({ alEntrar, aviso }) {
               Si creas una cuenta, podrás seguirlo desde cualquier celular.
             </p>
           )}
-          <Pantalla modulo={MODULOS.find((m) => m.id === abierto)} />
+          <Pantalla modulo={MODULOS.find((m) => m.id === abierto)}
+            {...(abierto === 'alertas' && { alIrPuntoSeguro: (pos) => { setDesdeAlerta(pos); abrir('puntos-seguros'); } })}
+            {...(abierto === 'puntos-seguros' && { desde: desdeAlerta })} />
         </main>
       ) : (
       <main className="tienda-main">
@@ -96,7 +99,7 @@ export default function Inicio({ alEntrar, aviso }) {
           <ul className="modulos-grid">
             {MODULOS.map((m) => (PUBLICOS[m.id] ? (
               <li key={m.id}>
-                <button type="button" className="surface modulo-tarjeta modulo-boton" onClick={() => abrir(m.id)}>
+                <button type="button" className="surface modulo-tarjeta modulo-boton" onClick={() => { setDesdeAlerta(null); abrir(m.id); }}>
                   <span className="modulo-icono"><Icon name={m.icono} size={22} /></span>
                   <h3>{m.nombre}</h3>
                   <p>{m.resumen}</p>

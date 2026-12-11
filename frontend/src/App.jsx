@@ -27,6 +27,7 @@ export default function App() {
   const [sesion, setSesion] = useState(leerSesion);
   const [cargando, setCargando] = useState(() => Boolean(leerSesion()));
   const [seccion, setSeccion] = useState('inicio');
+  const [desdeAlerta, setDesdeAlerta] = useState(null); // ubicación con la que el módulo 1 abre el 3
   const barraVisible = useBarraVisible();
   const [aviso, setAviso] = useState('');
 
@@ -87,7 +88,7 @@ export default function App() {
               type="button"
               className={`nav-item ${s.id === actual.id ? 'active' : ''}`}
               aria-current={s.id === actual.id ? 'page' : undefined}
-              onClick={() => setSeccion(s.id)}
+              onClick={() => { setDesdeAlerta(null); setSeccion(s.id); }}
             >
               <Icon name={s.icono} size={19} />
               <span>{s.nombre}</span>
@@ -124,8 +125,8 @@ export default function App() {
 
         <div className="page-content" key={actual.id}>
           {!actual.modulo && <Resumen nombre={nombre} alAbrir={setSeccion} />}
-          {actual.id === 'alertas' && <Alertas modulo={actual.modulo} />}
-          {actual.id === 'puntos-seguros' && <PuntosSeguros modulo={actual.modulo} />}
+          {actual.id === 'alertas' && <Alertas modulo={actual.modulo} alIrPuntoSeguro={(pos) => { setDesdeAlerta(pos); setSeccion('puntos-seguros'); window.scrollTo(0, 0); }} />}
+          {actual.id === 'puntos-seguros' && <PuntosSeguros modulo={actual.modulo} desde={desdeAlerta} />}
           {actual.id === 'reportes' && <Reportes modulo={actual.modulo} />}
           {actual.id === 'tramites' && <TramitesModulo modulo={actual.modulo} />}
           {actual.modulo && !['alertas', 'puntos-seguros', 'reportes', 'tramites'].includes(actual.id) && <Modulo modulo={actual.modulo} />}
