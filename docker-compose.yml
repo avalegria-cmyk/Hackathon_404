@@ -74,6 +74,9 @@ services:
     environment:
       <<: *entorno-modulo
       PORT: 4003
+    # Base SQLite (correcciones de ubicación, alertas SOS), copia de teselas y mapa ecuador.mbtiles
+    volumes:
+      - datos-puntos:/app/datos
 
   modulo-reportes:
     <<: *modulo
@@ -92,3 +95,4 @@ networks:
 volumes:
   datos-auth:
   datos-reportes:
+  datos-puntos:
