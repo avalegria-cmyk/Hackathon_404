@@ -6,9 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:app": "vite build --outDir dist-app --emptyOutDir && node -e \"require('fs').rmSync('dist-app/videos',{recursive:true,force:true})\" && cap sync android",
+    "apk": "npm run build:app && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
+    "@capacitor/core": "9.1.1",
     "leaflet": "^1.9.4",
     "lucide-react": "1.73.0",
     "react": "^19.3.1",
@@ -16,6 +19,8 @@
     "react-leaflet": "^5.0.0"
   },
   "devDependencies": {
+    "@capacitor/android": "9.1.1",
+    "@capacitor/cli": "9.1.1",
     "@vitejs/plugin-react": "^6.3.0",
     "vite": "^8.4.0"
   }
