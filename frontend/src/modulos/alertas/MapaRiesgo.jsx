@@ -32,7 +32,7 @@ function AjustarTamano() {
   return null;
 }
 
-export default function MapaRiesgo({ capas, riesgo, ubicacion, enfocar }) {
+export default function MapaRiesgo({ capas, riesgo, ubicacion, enfocar, nodo }) {
   const cuencas = riesgo?.cuencas;
 
   // Leaflet no repinta un GeoJSON si cambian sus datos: la key cambia con cada cálculo
@@ -86,6 +86,18 @@ export default function MapaRiesgo({ capas, riesgo, ubicacion, enfocar }) {
             </CircleMarker>
           );
         })}
+                {nodo && (
+          <CircleMarker center={[nodo.lat, nodo.lon]} radius={11}
+            pathOptions={{ color: '#fff', weight: 3, fillColor: NIVEL[nodo.nivel].color, fillOpacity: 1 }}>
+            <Popup>
+              <strong>Estación comunitaria (ESP32)</strong>
+              <br />{NIVEL[nodo.nivel].nombre} · terreno inclinado {Math.round(nodo.inclinacion)}°
+              {nodo.motivos.map((m) => <span key={m}><br />{m}</span>)}
+              <br /><small>{new Date(nodo.hora).toLocaleTimeString('es-EC')}{nodo.modo === 'demo' ? ' · ubicación fija' : ''}</small>
+            </Popup>
+          </CircleMarker>
+        )}
+        
         {ubicacion && (
           <CircleMarker center={[ubicacion.lat, ubicacion.lon]} radius={9}
             pathOptions={{ color: '#fff', weight: 3, fillColor: '#294653', fillOpacity: 1 }}>

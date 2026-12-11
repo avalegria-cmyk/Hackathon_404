@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CloudRain, Crosshair, LoaderCircle, MapPin, Navigation, RefreshCw, Search, Siren, Waves, X } from 'lucide-react';
+import { CloudRain, Crosshair, LoaderCircle, MapPin, Navigation, RadioTower, RefreshCw, Search, Siren, Waves, X } from 'lucide-react';
 import { api } from '../../api.js';
 import Encabezado from '../../components/Encabezado.jsx';
 import { PARROQUIAS, leerGps } from '../reportes/ubicacion.js';
@@ -28,6 +28,7 @@ export default function Alertas({ modulo, alIrPuntoSeguro }) {
   const [errorGps, setErrorGps] = useState('');
   const [enfocar, setEnfocar] = useState(null);
   const [busqueda, setBusqueda] = useState('');
+  const [nodo, setNodo] = useState(null);
 
   const cargarRiesgo = useCallback(() => api('/alertas/riesgo').then(
     (datos) => { setRiesgo(datos); setError(''); },
@@ -49,6 +50,14 @@ export default function Alertas({ modulo, alIrPuntoSeguro }) {
       .then(setMiZona, (e) => setMiZona({ error: e.message }));
   }, [ubicacion, riesgo?.calculado]);
 
+    // La estación ESP32 envía cada 10 s; si todavía no mandó nada, el mapa sigue sin ella
+  useEffect(() => {
+    const leer = () => api('/alertas/nodo').then(setNodo, () => setNodo(null));
+    leer();
+    const intervalo = setInterval(leer, 15000);
+    return () => clearInterval(intervalo);
+  }, []);
+
   // Hoy la ubicación sale del GPS del celular o del navegador. Cuando el ESP32 esté vinculado, su GPS va primero
   const ubicarme = async () => {
     setBuscando(true);
@@ -62,6 +71,16 @@ export default function Alertas({ modulo, alIrPuntoSeguro }) {
     } finally {
       setBuscando(false);
     }
+  };
+
+  //Riesgo en el lugar de estacion
+  const verEstacion = () => {
+    setUbicacion({
+      lat: nodo.lat, lon: nodo.lon, precision: null,
+      origen: nodo.modo === 'real' ? 'GPS de la estación ESP32' : 'estación ESP32 (ubicación fija, sin señal GPS)',
+    });
+    setMiZona(null);
+    setEnfocar({ lat: nodo.lat, lon: nodo.lon, zoom: ZOOM_CERCA });
   };
 
   const enRiesgo = useMemo(() => {
@@ -150,6 +169,12 @@ export default function Alertas({ modulo, alIrPuntoSeguro }) {
         )}
       </section>
 
+      {nodo && (
+        <button type="button" className="button button-secondary" onClick={verEstacion}>
+          <RadioTower size={17} aria-hidden="true" /> Ver la estación
+        </button>
+      )}
+
       {error && <p className="alertas-error surface">{error}</p>}
 
       <div className="alertas-resumen">
@@ -168,7 +193,7 @@ export default function Alertas({ modulo, alIrPuntoSeguro }) {
 
       <div className="alertas-cuerpo">
         <div className="alertas-mapa surface">
-          <MapaRiesgo capas={capas} riesgo={riesgo} ubicacion={ubicacion} enfocar={enfocar} />
+          <MapaRiesgo capas={capas} riesgo={riesgo} ubicacion={ubicacion} enfocar={enfocar} nodo={nodo}/>
           <div className="alertas-leyenda" aria-hidden="true">
             {Object.entries(NIVEL).map(([id, n]) => <span key={id}><i style={{ background: n.color }} />{n.nombre}</span>)}
             <span><i className="leyenda-rio" />Río</span>
