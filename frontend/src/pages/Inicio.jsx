@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import Acceso from '../components/Acceso.jsx';
+import BotonTema from '../components/BotonTema.jsx';
 import Icon from '../components/Icon.jsx';
 import Marca from '../components/Marca.jsx';
 import { MODULOS } from '../modulos.js';
@@ -39,6 +40,7 @@ export default function Inicio({ alEntrar, aviso }) {
             <a href="#modulos">Módulos</a>
             <a href="#como-funciona">Cómo funciona</a>
           </nav>
+          <BotonTema />
           <button type="button" className="button button-secondary inicio-registro" onClick={() => setAcceso('registro')}>
             Crear cuenta
           </button>

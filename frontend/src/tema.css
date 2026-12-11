@@ -1,0 +1,56 @@
+/* Modo oscuro: ajustes que no salen solos de tema-colores.css */
+
+:root[data-tema="oscuro"] { color-scheme: dark; }
+
+/* Módulo 3: su paleta propia, aclarada para leerse sobre fondo oscuro */
+:root[data-tema="oscuro"] .ps {
+  --ps-turquesa: #13a3ab;
+  --ps-turquesa-osc: #2bb3ba;
+  --ps-turquesa-claro: #15333a;
+  --ps-verde: #2a9d6f;
+  --ps-verde-claro: #16302a;
+  --ps-arena: #6f6845;
+  --ps-arena-osc: #b6a96d;
+  --ps-arena-claro: #2a2819;
+  --ps-durazno: #3a2520;
+  --ps-rojo: #d4553c;
+  --ps-rojo-osc: #f08a72;
+  --ps-gris: #8fa3ad;
+  --ps-texto: #d6e6ea;
+  --ps-suave: #93abb2;
+}
+
+/* Módulo 4: tonos de cada categoría de reporte */
+:root[data-tema="oscuro"] .tono-azul { --tono: #7cb8de; --tono-fondo: #162b3a; }
+:root[data-tema="oscuro"] .tono-tierra { --tono: #d2a774; --tono-fondo: #2e2418; }
+:root[data-tema="oscuro"] .tono-cielo { --tono: #9cb2e0; --tono-fondo: #1c2438; }
+:root[data-tema="oscuro"] .tono-fuego { --tono: #ef8f6c; --tono-fondo: #36201a; }
+:root[data-tema="oscuro"] .tono-gris { --tono: #a9bac4; --tono-fondo: #1d262c; }
+
+/* Mapas: el mosaico de OpenStreetMap se oscurece; las capas de riesgo y los marcadores quedan con sus colores */
+:root[data-tema="oscuro"] .leaflet-container { background: #0f1a1f; }
+:root[data-tema="oscuro"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.88) saturate(.6); }
+:root[data-tema="oscuro"] .leaflet-popup-content-wrapper,
+:root[data-tema="oscuro"] .leaflet-popup-tip,
+:root[data-tema="oscuro"] .leaflet-bar a,
+:root[data-tema="oscuro"] .leaflet-control-layers { color: #d6e6ea; background: #1b2a31; border-color: #2c3f48; }
+:root[data-tema="oscuro"] .leaflet-bar a:hover { background: #24363f; }
+:root[data-tema="oscuro"] .leaflet-control-attribution { color: #93abb2; background: rgb(15 26 31 / 80%); }
+:root[data-tema="oscuro"] .leaflet-control-attribution a { color: #7cb8de; }
+
+/* Botón para cambiar de modo */
+.boton-tema {
+  display: inline-grid;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  padding: 0;
+  color: inherit;
+  border: 1px solid var(--f-d5e9f1);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.boton-tema:hover { background: var(--f-e7f4fa); border-color: var(--f-cfe5ee); }

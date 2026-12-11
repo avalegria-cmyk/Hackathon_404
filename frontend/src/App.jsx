@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, borrarSesion, guardarSesion, leerSesion } from './api.js';
+import BotonTema from './components/BotonTema.jsx';
 import Icon from './components/Icon.jsx';
 import Marca from './components/Marca.jsx';
 import PantallaCarga from './components/PantallaCarga.jsx';
@@ -110,6 +111,8 @@ export default function App() {
         <header className="topbar">
           <div className="breadcrumbs"><span>Espacio de trabajo</span><b>/</b><strong>{actual.nombre}</strong></div>
           <div className="topbar-user">
+            <BotonTema />
+            <span className="topbar-divider" />
             <span className="topbar-status"><span /> Sesión activa</span>
             <span className="topbar-divider" />
             <span className="avatar avatar-small">{inicial}</span>
