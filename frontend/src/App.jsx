@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, borrarSesion, guardarSesion, leerSesion } from './api.js';
 import BotonTema from './components/BotonTema.jsx';
+import useBarraVisible from './hooks/useBarraVisible.js';
 import Icon from './components/Icon.jsx';
 import Marca from './components/Marca.jsx';
 import PantallaCarga from './components/PantallaCarga.jsx';
@@ -26,6 +27,7 @@ export default function App() {
   const [sesion, setSesion] = useState(leerSesion);
   const [cargando, setCargando] = useState(() => Boolean(leerSesion()));
   const [seccion, setSeccion] = useState('inicio');
+  const barraVisible = useBarraVisible();
   const [aviso, setAviso] = useState('');
 
   const salir = useCallback((mensaje = '') => {
@@ -108,7 +110,7 @@ export default function App() {
       </aside>
 
       <main className="main-content">
-        <header className="topbar">
+        <header className={`topbar ${barraVisible ? '' : 'topbar-oculta'}`}>
           <div className="breadcrumbs"><span>Espacio de trabajo</span><b>/</b><strong>{actual.nombre}</strong></div>
           <div className="topbar-user">
             <BotonTema />
