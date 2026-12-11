@@ -4,11 +4,12 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import FastAPI, Query, Request
+from fastapi import BackgroundTasks, FastAPI, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from .almacen import Almacen
+from .avisos import Avisador, distancia_m, endpoint_valido
 from .seguridad import verificar_token
 from .validador import Validador
 
@@ -75,6 +76,66 @@ class Revision(BaseModel):
         return valor or None
 
 
+# ---- SOS: pedido de ayuda de un toque ----
+LIMITE_SOS = 8 * 1024
+RADIO_SOS_KM = 2  # se avisa a los celulares suscritos a esta distancia
+HORAS_SOS_ACTIVO = 6  # un SOS sin atender se muestra a los vecinos durante este tiempo
+HORAS_PANEL_SOS = 48
+
+
+class UbicacionSos(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    lat: float = Field(ge=-6, le=2.5)
+    lon: float = Field(ge=-92.5, le=-75)
+    precision_m: float | None = Field(default=None, ge=0, le=100_000)
+
+
+class SosEntrada(BaseModel):
+    """El mismo formato viajará después por la red mesh: id único, hora del celular y número de saltos."""
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(pattern=r"^[A-Za-z0-9-]{8,64}$")
+    ubicacion: UbicacionSos
+    personas: int = Field(default=1, ge=1, le=50)
+    mensaje: str | None = Field(default=None, max_length=140)
+    creado_en: datetime
+    canal: Literal["internet", "mesh"] = "internet"
+    saltos: int = Field(default=0, ge=0, le=20)
+    endpoint: str | None = Field(default=None, max_length=1000)  # la suscripción de quien pide ayuda: a él no se le avisa
+
+    @field_validator("mensaje")
+    @classmethod
+    def limpiar(cls, valor):
+        valor = (valor or "").strip()
+        return valor or None
+
+    @field_validator("creado_en")
+    @classmethod
+    def fecha_razonable(cls, valor: datetime):
+        if valor.tzinfo is None:
+            valor = valor.replace(tzinfo=timezone.utc)
+        ahora = datetime.now(timezone.utc)
+        if valor > ahora + timedelta(hours=1) or valor < ahora - timedelta(days=2):
+            raise ValueError("la hora del SOS no es válida")
+        return valor
+
+
+class Suscripcion(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    endpoint: str = Field(max_length=1000)
+    p256dh: str = Field(pattern=r"^[A-Za-z0-9_-]{80,100}$")
+    auth: str = Field(pattern=r"^[A-Za-z0-9_-]{16,32}$")
+    lat: float = Field(ge=-6, le=2.5)
+    lon: float = Field(ge=-92.5, le=-75)
+
+
+class Baja(BaseModel):
+    endpoint: str = Field(max_length=1000)
+
+
+def _hace(horas: float) -> str:
+    return (datetime.now(timezone.utc) - timedelta(hours=horas)).strftime("%Y-%m-%dT%H:%M:%S")
+
+
 ROLES_OPERADOR = {"OPERADOR", "ADMIN"}
 
 # Reportes sin cuenta: se permiten para emergencias, pero con límite por dirección IP para frenar el spam
@@ -88,7 +149,7 @@ class ErrorHttp(Exception):
         self.estado, self.mensaje = estado, mensaje
 
 
-def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
+def crear_app(validador: Validador, almacen: Almacen, secreto: str, avisador: Avisador | None = None) -> FastAPI:
     app = FastAPI(title="Reportes ciudadanos", docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
 
     @app.exception_handler(ErrorHttp)
@@ -137,6 +198,116 @@ def crear_app(validador: Validador, almacen: Almacen, secreto: str) -> FastAPI:
     @app.get("/api/reportes/salud")
     def salud():
         return {"estado": "ok", "servicio": "reportes", "modelo": validador.meta["version"]}
+
+    async def leer(request: Request, limite: int = LIMITE_SOS) -> bytes:
+        if int(request.headers.get("content-length") or 0) > limite:
+            raise ErrorHttp(413, "La solicitud es demasiado grande")
+        cuerpo = b""
+        async for parte in request.stream():
+            cuerpo += parte
+            if len(cuerpo) > limite:
+                raise ErrorHttp(413, "La solicitud es demasiado grande")
+        return cuerpo
+
+    # ---- SOS ----
+    def con_lugar(s: dict) -> dict:
+        return {**s, "lugar": validador.lugar(s["cod_parroquia"]) if s.get("cod_parroquia") else None}
+
+    def avisar_cercanos(s: dict, excluir: str | None) -> None:
+        cercanas = []
+        for sus in almacen.suscripciones_en_caja(s["lat"], s["lon"], RADIO_SOS_KM):
+            d = distancia_m(s["lat"], s["lon"], sus["lat"], sus["lon"])
+            if d <= RADIO_SOS_KM * 1000 and sus["endpoint"] != excluir:
+                cercanas.append({**sus, "distancia_m": round(d, -1)})
+        aviso = {"tipo": "sos", "id": s["id"], "personas": s["personas"]}
+        caducadas = avisador.avisar(cercanas, aviso)
+        if caducadas:
+            almacen.desuscribir(caducadas)
+        almacen.marcar_avisados(s["id"], len(cercanas) - len(caducadas))
+
+    @app.get("/api/reportes/sos/clave")
+    def clave_avisos():
+        if not avisador:
+            raise ErrorHttp(503, "Los avisos a celulares no están configurados en este servidor")
+        return {"clave_publica": avisador.clave_publica, "radio_km": RADIO_SOS_KM}
+
+    @app.post("/api/reportes/sos/suscripcion", status_code=204)
+    async def suscribir(request: Request):
+        if not avisador:
+            raise ErrorHttp(503, "Los avisos a celulares no están configurados en este servidor")
+        try:
+            s = Suscripcion.model_validate_json(await leer(request))
+        except ValidationError:
+            raise ErrorHttp(422, "Suscripción no válida") from None
+        if not endpoint_valido(s.endpoint):
+            raise ErrorHttp(422, "Servicio de notificaciones no reconocido")
+        almacen.suscribir(s.endpoint, s.p256dh, s.auth, s.lat, s.lon)
+
+    @app.delete("/api/reportes/sos/suscripcion", status_code=204)
+    async def desuscribir(request: Request):
+        try:
+            b = Baja.model_validate_json(await leer(request))
+        except ValidationError:
+            raise ErrorHttp(422, "Suscripción no válida") from None
+        almacen.desuscribir([b.endpoint])
+
+    @app.post("/api/reportes/sos")
+    async def crear_sos(request: Request, tareas: BackgroundTasks):
+        quien = usuario_opcional(request)
+        try:
+            s = SosEntrada.model_validate_json(await leer(request))
+        except ValidationError as e:
+            campos = sorted({str(err["loc"][0]) for err in e.errors() if err["loc"]})
+            raise ErrorHttp(422, f"Datos del SOS no válidos: {', '.join(campos) or 'formato'}") from None
+
+        # Un reintento o el mismo SOS llegando por la red mesh: se responde el que ya está y no se avisa otra vez
+        existente = almacen.buscar_sos(s.id)
+        if existente:
+            return JSONResponse(con_lugar(existente), status_code=200)
+        if not quien:
+            limitar_anonimo(request)
+        u = s.ubicacion
+        almacen.guardar_sos({
+            "id": s.id, "usuario_id": str(quien["sub"]) if quien else ANONIMO,
+            "usuario_nombre": quien.get("nombre") if quien else None,
+            "lat": u.lat, "lon": u.lon, "precision_m": u.precision_m, "personas": s.personas, "mensaje": s.mensaje,
+            "cod_parroquia": validador.parroquia_cercana(u.lat, u.lon), "creado_en": s.creado_en.isoformat(),
+            "canal": s.canal, "saltos": s.saltos,
+        })
+        guardado = almacen.buscar_sos(s.id)
+        if avisador:
+            tareas.add_task(avisar_cercanos, guardado, s.endpoint)
+        return JSONResponse(con_lugar(guardado), status_code=201)
+
+    @app.get("/api/reportes/sos/cercanos")
+    def sos_cercanos(lat: float = Query(ge=-6, le=2.5), lon: float = Query(ge=-92.5, le=-75)):
+        """SOS sin atender a menos de RADIO_SOS_KM: lo que ve un vecino en la app aunque no tenga notificaciones."""
+        salida = []
+        for s in almacen.sos_en_caja(lat, lon, RADIO_SOS_KM, _hace(HORAS_SOS_ACTIVO)):
+            d = distancia_m(lat, lon, s["lat"], s["lon"])
+            if d <= RADIO_SOS_KM * 1000:
+                salida.append({**con_lugar(s), "distancia_m": round(d, -1)})
+        return {"radio_km": RADIO_SOS_KM, "sos": sorted(salida, key=lambda s: s["distancia_m"])}
+
+    @app.get("/api/reportes/sos/activos")
+    def sos_panel(request: Request):
+        operador(request)
+        return {"sos": [con_lugar(s) for s in almacen.sos_desde(_hace(HORAS_PANEL_SOS), operador=True)]}
+
+    @app.get("/api/reportes/sos/{id_}")
+    def ver_sos(id_: str):
+        s = almacen.buscar_sos(id_)
+        if not s or s["recibido_en"] < _hace(24):
+            raise ErrorHttp(404, "Ese pedido de ayuda ya no está disponible")
+        return con_lugar(s)
+
+    @app.patch("/api/reportes/sos/{id_}/atendido")
+    def atender(id_: str, request: Request):
+        quien = operador(request)
+        if not almacen.atender_sos(id_, str(quien["sub"])):
+            if not almacen.buscar_sos(id_):
+                raise ErrorHttp(404, "SOS no encontrado")
+        return con_lugar(almacen.buscar_sos(id_, operador=True))
 
     # Nginx solo reenvía /api/reportes/... (con barra), así que se aceptan las dos formas
     @app.post("/api/reportes/")
