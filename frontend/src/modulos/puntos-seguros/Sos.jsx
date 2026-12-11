@@ -51,7 +51,7 @@ export default function BotonSos({ ubicacion, alUbicar, leerGps }) {
   return (
     <>
       <button type="button" className="ps-sos" onClick={() => setAbierto(true)} aria-haspopup="dialog">
-        <Siren size={20} aria-hidden="true" /><span>SOS</span>
+        <Siren size={20} aria-hidden="true" /><span>Aviso</span>
       </button>
 
       {abierto && (
@@ -79,7 +79,7 @@ export default function BotonSos({ ubicacion, alUbicar, leerGps }) {
                   ))}
                 </div>
                 {estado?.fase === 'error' && <p className="ps-aviso" role="alert">{estado.texto}</p>}
-                <button type="button" className="ps-sos-enviar" onClick={enviar}><Siren size={20} aria-hidden="true" /> Enviar alerta SOS</button>
+                <button type="button" className="ps-sos-enviar" onClick={enviar}><Siren size={20} aria-hidden="true" /> Enviar aviso</button>
               </>
             ) : estado.fase === 'enviando' ? (
               <p className="ps-sos-texto" role="status"><span className="carga-giro" aria-hidden="true" /> {estado.texto}</p>
@@ -115,7 +115,7 @@ export function MisAlertas({ alertas }) {
       <section className="surface ps-tarjeta ps-vacio">
         <Siren size={28} aria-hidden="true" />
         <strong>No has enviado alertas</strong>
-        <p>Si estás en peligro, toca el botón rojo SOS del mapa. La alerta se guarda en tu celular y sale apenas haya señal o pase por otro celular cercano.</p>
+        <p>Si estás en peligro, toca el botón rojo Aviso del mapa. La alerta se guarda en tu celular y sale apenas haya señal o pase por otro celular cercano.</p>
       </section>
     );
   }

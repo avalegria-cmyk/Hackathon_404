@@ -42,7 +42,7 @@ export default function PanelOperador({ puntos }) {
   // Las alertas se dibujan como puntos en el mapa junto con los albergues
   const enMapa = useMemo(() => [
     ...alertas.filter((a) => ['nueva', 'en_camino'].includes(a.estado)).map((a) => ({
-      id: a.id, tipo: 'sos', nombre: `SOS · ${a.personas} personas`, lat: a.lat, lon: a.lon, estado: a.estado === 'nueva' ? 'activo' : 'lleno', eventos: [],
+      id: a.id, tipo: 'sos', nombre: `Aviso · ${a.personas} personas`, lat: a.lat, lon: a.lon, estado: a.estado === 'nueva' ? 'activo' : 'lleno', eventos: [],
     })),
     ...puntos.filter((p) => p.tipo !== 'bodega'),
   ], [alertas, puntos]);
@@ -57,7 +57,7 @@ export default function PanelOperador({ puntos }) {
       <aside className="ps-panel">
         <section className="surface ps-tarjeta">
           <div className="ps-tarjeta-cabeza">
-            <span className="ps-kicker">ALERTAS SOS · {activas} ACTIVAS</span>
+            <span className="ps-kicker">AVISOS · {activas} ACTIVOS</span>
             <button type="button" className="ps-cerrar" onClick={cargar} aria-label="Actualizar"><RefreshCw size={15} /></button>
           </div>
           {error && <p className="ps-aviso" role="alert">{error}</p>}
