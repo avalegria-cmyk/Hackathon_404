@@ -60,6 +60,7 @@ services:
       PORT: 4001
       # Reportes ciudadanos para el mapa; si el módulo 4 no está levantado, el mapa sigue sin ellos
       REPORTES_URL: http://modulo-reportes:4004
+      CLAVE_DISPOSITIVO: ${CLAVE_DISPOSITIVO:-}
 
   modulo-tramites:
     <<: *modulo
