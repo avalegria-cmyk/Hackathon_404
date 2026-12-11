@@ -1,8 +1,10 @@
 package ec.hackathon404.alertatemprana;
 
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.annotation.NonNull;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -44,6 +46,8 @@ public class MallaPlugin extends Plugin {
 
     private ConnectionsClient cliente;
     private final Set<String> conectados = ConcurrentHashMap.newKeySet();
+    /** Nombre de cada celular conectado o conectándose (para mostrarlo en pantalla). */
+    private final Map<String, String> nombres = new ConcurrentHashMap<>();
     private final Set<String> conectando = ConcurrentHashMap.newKeySet();
     /** Celulares vistos y no conectados todavía: id -> nombre (para reintentar). */
     private final Map<String, String> encontrados = new ConcurrentHashMap<>();
@@ -63,7 +67,9 @@ public class MallaPlugin extends Plugin {
             call.resolve(estadoActual());
             return;
         }
-        nombre = call.getString("nombre", "cel-" + UUID.randomUUID().toString().substring(0, 6));
+        // Modelo del celular + 4 letras al azar: se muestra en el otro celular y sirve para desempatar
+        String modelo = (Build.MANUFACTURER + " " + Build.MODEL).trim();
+        nombre = call.getString("nombre", modelo) + "~" + UUID.randomUUID().toString().substring(0, 4);
         AdvertisingOptions anuncio = new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build();
         DiscoveryOptions busqueda = new DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build();
         cliente.startAdvertising(nombre, SERVICIO, conexiones, anuncio)
@@ -74,9 +80,9 @@ public class MallaPlugin extends Plugin {
                 })
                 .addOnFailureListener(e -> {
                     cliente.stopAdvertising();
-                    call.reject("No se pudo buscar celulares cercanos: " + e.getMessage());
+                    call.reject("No se pudo buscar celulares cercanos (" + e.getMessage() + ")");
                 }))
-            .addOnFailureListener(e -> call.reject("No se pudo activar la red mesh: " + e.getMessage()));
+            .addOnFailureListener(e -> call.reject("No se pudo activar la red mesh (" + e.getMessage() + ")"));
     }
 
     @PluginMethod
@@ -115,6 +121,7 @@ public class MallaPlugin extends Plugin {
         public void onEndpointFound(@NonNull String id, @NonNull DiscoveredEndpointInfo info) {
             if (!SERVICIO.equals(info.getServiceId())) return;
             encontrados.put(id, info.getEndpointName());
+            nombres.put(id, info.getEndpointName());
             intentos.put(id, 0);
             // Los dos celulares se descubren a la vez: si ambos piden la conexión al mismo tiempo, Nearby
             // rechaza las dos. Pide primero el de nombre menor; el otro espera y solo pide si nadie lo hizo.
@@ -133,6 +140,8 @@ public class MallaPlugin extends Plugin {
         @Override
         public void onConnectionInitiated(@NonNull String id, @NonNull ConnectionInfo info) {
             conectando.add(id);
+            nombres.put(id, info.getEndpointName());
+            avisarVecinos(null);
             cliente.acceptConnection(id, datosRecibidos);
         }
 
@@ -144,6 +153,7 @@ public class MallaPlugin extends Plugin {
                 intentos.remove(id);
                 avisarVecinos(id);
             } else {
+                avisarVecinos(null);
                 reintentar(id);
             }
         }
@@ -209,6 +219,10 @@ public class MallaPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("activa", activa);
         r.put("vecinos", conectados.size());
+        r.put("conectando", conectando.size());
+        JSArray lista = new JSArray();
+        for (String id : conectados) lista.put(nombres.getOrDefault(id, "celular"));
+        r.put("dispositivos", lista);
         return r;
     }
 
@@ -222,6 +236,7 @@ public class MallaPlugin extends Plugin {
         conectando.clear();
         encontrados.clear();
         intentos.clear();
+        nombres.clear();
         activa = false;
     }
 
