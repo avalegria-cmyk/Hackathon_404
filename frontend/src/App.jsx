@@ -5,6 +5,7 @@ import ConfigServidor from './components/ConfigServidor.jsx';
 import { servidorConfigurado } from './servidor.js';
 import useBarraVisible from './hooks/useBarraVisible.js';
 import useSosAbierto from './hooks/useSosAbierto.js';
+import { hayBorradorReciente } from './modulos/reportes/borrador.js';
 import Icon from './components/Icon.jsx';
 import Marca from './components/Marca.jsx';
 import PantallaCarga from './components/PantallaCarga.jsx';
@@ -30,7 +31,8 @@ export default function App() {
   const [sesion, setSesion] = useState(leerSesion);
   const servidorListo = servidorConfigurado(); // en la APK, hasta que se elige el servidor
   const [cargando, setCargando] = useState(() => Boolean(leerSesion()));
-  const [seccion, setSeccion] = useState('inicio');
+  // Si había un reporte a medias (Android cerró la app con la cámara abierta), se vuelve a él
+  const [seccion, setSeccion] = useState(() => (hayBorradorReciente() ? 'reportes' : 'inicio'));
   const [desdeAlerta, setDesdeAlerta] = useState(null); // ubicación con la que el módulo 1 abre el 3
   const barraVisible = useBarraVisible();
   const [sosAbierto, cerrarSos] = useSosAbierto(useCallback(() => { setSeccion('reportes'); window.scrollTo(0, 0); }, []));

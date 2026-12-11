@@ -13,7 +13,11 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { AFECTACIONES, CATEGORIAS, GRAVEDADES, buscarCategoria } from './catalogo.js';
+import { Camera as CamaraNativa, CameraResultType, CameraSource } from '@capacitor/camera';
+import { App as AppNativa } from '@capacitor/app';
 import { comprimirFoto, crearReporte } from './cola.js';
+import { borrarBorrador, guardarBorrador, leerBorrador } from './borrador.js';
+import { esApp } from '../../servidor.js';
 import { PROVINCIAS, buscarParroquia, cantonesDe, leerGps, parroquiaCercana, parroquiasDe } from './ubicacion.js';
 
 const PASOS = ['¿Qué pasa?', '¿Dónde y qué tan grave?', 'Foto y enviar'];
@@ -21,19 +25,26 @@ const LARGO_NOTA = 140;
 
 // Reporte ciudadano en 3 pasos, casi todo con toques. Paso 4 = resultado
 export default function FormularioReporte({ alVerMisReportes }) {
-  const [paso, setPaso] = useState(1);
-  const [categoria, setCategoria] = useState(null);
-  const [ubicacion, setUbicacion] = useState(null);
-  const [afectaciones, setAfectaciones] = useState([]);
-  const [gravedad, setGravedad] = useState(null);
-  const [peligro, setPeligro] = useState(null);
-  const [foto, setFoto] = useState(null);
-  const [nota, setNota] = useState('');
+  const [inicial] = useState(() => leerBorrador() ?? {});
+  const [paso, setPaso] = useState(inicial.paso ?? 1);
+  const [categoria, setCategoria] = useState(inicial.categoria ?? null);
+  const [ubicacion, setUbicacion] = useState(inicial.ubicacion ?? null);
+  const [afectaciones, setAfectaciones] = useState(inicial.afectaciones ?? []);
+  const [gravedad, setGravedad] = useState(inicial.gravedad ?? null);
+  const [peligro, setPeligro] = useState(inicial.peligro ?? null);
+  const [foto, setFoto] = useState(inicial.foto ?? null);
+  const [nota, setNota] = useState(inicial.nota ?? '');
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [error, setError] = useState('');
 
+  // Se guarda lo que se lleva llenado; al enviar o empezar otro reporte se borra
+  useEffect(() => {
+    if (paso > 1 && paso < 4) guardarBorrador({ paso, categoria, ubicacion, afectaciones, gravedad, peligro, foto, nota });
+  }, [paso, categoria, ubicacion, afectaciones, gravedad, peligro, foto, nota]);
+
   const reiniciar = () => {
+    borrarBorrador();
     setPaso(1); setCategoria(null); setUbicacion(null); setAfectaciones([]); setGravedad(null);
     setPeligro(null); setFoto(null); setNota(''); setResultado(null); setError('');
   };
@@ -65,6 +76,7 @@ export default function FormularioReporte({ alVerMisReportes }) {
         descripcion: nota.trim() || null,
         foto,
       });
+      borrarBorrador();
       setResultado(reporte);
       setPaso(4);
     } catch (e) {
@@ -288,15 +300,45 @@ function SelectorParroquia({ valor, alCambiar }) {
 function Foto({ valor, alCambiar }) {
   const entrada = useRef(null);
   const [error, setError] = useState('');
-  const leer = async (e) => {
-    const archivo = e.target.files?.[0];
-    e.target.value = '';
-    if (!archivo) return;
+  const usar = async (archivo) => {
     setError('');
     try {
       alCambiar(await comprimirFoto(archivo));
     } catch (err) {
       setError(err.message);
+    }
+  };
+  const leer = (e) => {
+    const archivo = e.target.files?.[0];
+    e.target.value = '';
+    if (archivo) usar(archivo);
+  };
+  const desdeRuta = async (webPath) => usar(await (await fetch(webPath)).blob());
+
+  // En la APK la foto se toma con la cámara nativa. Si Android cerró la app mientras la cámara estaba
+  // abierta, la foto llega al volver como "appRestoredResult"
+  useEffect(() => {
+    if (!esApp()) return undefined;
+    const escucha = AppNativa.addListener('appRestoredResult', (r) => {
+      if (r.pluginId === 'Camera' && r.success && r.data?.webPath) desdeRuta(r.data.webPath);
+    });
+    return () => { escucha.then((e) => e.remove()); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const tomar = async () => {
+    if (!esApp()) {
+      entrada.current?.click();
+      return;
+    }
+    try {
+      const imagen = await CamaraNativa.getPhoto({
+        source: CameraSource.Prompt, resultType: CameraResultType.Uri, quality: 80,
+        promptLabelHeader: 'Foto del evento', promptLabelPhoto: 'Elegir de la galería',
+        promptLabelPicture: 'Tomar foto', promptLabelCancel: 'Cancelar',
+      });
+      if (imagen.webPath) await desdeRuta(imagen.webPath);
+    } catch (err) {
+      if (!/cancel/i.test(err?.message ?? '')) setError('No se pudo usar la cámara. Inténtalo de nuevo.');
     }
   };
   return (
@@ -310,7 +352,7 @@ function Foto({ valor, alCambiar }) {
           </button>
         </div>
       ) : (
-        <button type="button" className="foto-boton" onClick={() => entrada.current?.click()}>
+        <button type="button" className="foto-boton" onClick={tomar}>
           <Camera size={28} aria-hidden="true" />
           <span>Tomar foto</span>
         </button>

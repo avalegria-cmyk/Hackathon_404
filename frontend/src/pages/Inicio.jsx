@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import Acceso from '../components/Acceso.jsx';
 import BotonTema from '../components/BotonTema.jsx';
 import useSosAbierto from '../hooks/useSosAbierto.js';
+import { hayBorradorReciente } from '../modulos/reportes/borrador.js';
 import { esApp, urlServidor } from '../servidor.js';
 import useBarraVisible from '../hooks/useBarraVisible.js';
 import Icon from '../components/Icon.jsx';
@@ -30,7 +31,7 @@ export default function Inicio({ alEntrar, aviso }) {
   const botonCuenta = useRef(null);
   const barraVisible = useBarraVisible();
   // Los módulos se abren sin cuenta aquí mismo; las partes de operador o administrador piden iniciar sesión
-  const [abierto, setAbierto] = useState(null);
+  const [abierto, setAbierto] = useState(() => (hayBorradorReciente() ? 'reportes' : null));
   const [desdeAlerta, setDesdeAlerta] = useState(null); // ubicación con la que el módulo 1 abre el 3
   const Pantalla = PANTALLAS[abierto];
   const abrir = (id) => { setAbierto(id); window.scrollTo(0, 0); };

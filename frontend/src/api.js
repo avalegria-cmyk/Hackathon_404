@@ -1,17 +1,19 @@
-import { urlServidor } from './servidor.js';
+import { esApp, urlServidor } from './servidor.js';
 // Todas las solicitudes van a /api/...; en desarrollo Vite las reenvía a cada microservicio
 const CLAVE = 'sesion';
 
-// sessionStorage se borra al cerrar la pestaña
+// En el navegador la sesión vive en sessionStorage (se borra al cerrar la pestaña). En la APK va en
+// localStorage: Android puede cerrar la app mientras la cámara está abierta y sessionStorage se pierde
+const almacen = () => (esApp() ? localStorage : sessionStorage);
 export const leerSesion = () => {
   try {
-    return JSON.parse(sessionStorage.getItem(CLAVE));
+    return JSON.parse(almacen().getItem(CLAVE));
   } catch {
     return null;
   }
 };
-export const guardarSesion = (sesion) => sessionStorage.setItem(CLAVE, JSON.stringify(sesion));
-export const borrarSesion = () => sessionStorage.removeItem(CLAVE);
+export const guardarSesion = (sesion) => almacen().setItem(CLAVE, JSON.stringify(sesion));
+export const borrarSesion = () => almacen().removeItem(CLAVE);
 
 // Cada microservicio puede devolver el error con un nombre distinto
 const leerError = (datos, estado) => {

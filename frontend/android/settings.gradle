@@ -1,3 +1,8 @@
+plugins {
+    // Descarga el Java que pide cada plugin (la cámara compila con Java 21) si no está instalado
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 include ':app'
 
 apply from: 'capacitor.settings.gradle'
