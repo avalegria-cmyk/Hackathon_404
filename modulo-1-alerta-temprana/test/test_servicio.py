@@ -133,3 +133,22 @@ def test_mi_zona_lejos_del_rio_baja_el_riesgo():
     assert r["nivel_cuenca"] == "alto" and r["rio_cercano"]["km"] == rio["km"]
     assert r["nivel"] == ("alto" if rio["km"] <= 1 else "medio")
     assert "río" in r["motivos"][0]
+
+def test_estacion_comunitaria(monkeypatch):
+    monkeypatch.setenv("CLAVE_DISPOSITIVO", "clave-de-prueba")
+    c, _ = cliente()
+    lectura = {"lat": -0.25, "lon": -79.17, "inclinacion": 0}
+    clave = {"X-Clave-Dispositivo": "clave-de-prueba"}
+    enviar = lambda **cambios: c.post("/api/alertas/lecturas", json={**lectura, **cambios}, headers=clave)
+
+    assert c.get("/api/alertas/nodo").status_code == 404
+    assert c.post("/api/alertas/lecturas", json=lectura).status_code == 401
+    assert c.post("/api/alertas/lecturas", json=lectura, headers={"X-Clave-Dispositivo": "otra"}).status_code == 401
+    assert enviar(lat=50).status_code == 422
+
+    assert enviar().json() == {"nivel": "bajo"}
+    assert enviar(inclinacion=8).json() == {"nivel": "medio"}
+    assert enviar(inclinacion=20).json() == {"nivel": "alto"}
+    assert enviar(sos=True).json() == {"nivel": "alto"}
+    nodo = c.get("/api/alertas/nodo").json()
+    assert nodo["sos"] and nodo["cuenca"] and "SOS" in nodo["motivos"][0]

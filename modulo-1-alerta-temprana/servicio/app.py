@@ -1,15 +1,28 @@
 """Rutas del microservicio de alerta temprana (módulo 1). Las alertas son públicas: no piden cuenta."""
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Query, Request, Header
 from fastapi.responses import JSONResponse, Response
 
 from .estado import Estado
 from .riesgo import AVISOS, NIVELES, nivel_personal
+#GPS
+import hmac
+import os
+from datetime import datetime, timezone
+from pydantic import BaseModel, Field
 
+INCLINACION_MEDIA, INCLINACION_ALTA = 5, 15
 
 class ErrorHttp(Exception):
     def __init__(self, estado: int, mensaje: str):
         self.estado, self.mensaje = estado, mensaje
 
+class Lectura(BaseModel):
+    """ Datos del ESP32, ubicacion, inclinacion, SOS """
+    lat: float = Field(ge=-6, le=2.5)
+    lon: float = Field(ge=-82, le=-74)
+    inclinacion: float = Field(ge=0, le=90)
+    sos: bool = False
+    modo: str = Field(default="real", pattern="^(real|demo)$")
 
 def crear_app(estado: Estado) -> FastAPI:
     app = FastAPI(title="Alerta temprana", docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
@@ -75,4 +88,31 @@ def crear_app(estado: Estado) -> FastAPI:
             "fuentes": datos["fuentes"],
         }
 
+    clave = os.environ.get("CLAVE_DISPOSITIVO", "")
+    nodo: dict = {} #  ultima lectura de un nodo y en memoria
+
+    @app.post("/api/alertas/lecturas")
+    def recibir_lectura(lectura: Lectura, x_clave_dispositivo: str = Header(default="")):
+        """Avisa si el terreno se mueve o si alguien presiono el boton SOS"""
+        if not clave or not hmac.compare_digest(x_clave_dispositivo.encode(), clave.encode()):
+            raise ErrorHttp(401,"Clave de dispositivo incorrecta")
+        motivos = []
+        if lectura.sos:
+            motivos.append("Se activo el boton SOS")
+        if lectura.inclinacion >= INCLINACION_MEDIA:
+            motivos.append(f"El terreno se inclino {lectura.inclinacion:.0f}°: posible deslizamiento")
+        nivel = ("alto" if lectura.sos or lectura.inclinacion >= INCLINACION_ALTA
+                 else "medio" if lectura.inclinacion >= INCLINACION_MEDIA else "bajo")
+        nodo.update(lectura.model_dump(), nivel=nivel, motivos=motivos,
+                    cuenca=estado.cuenca_de(lectura.lat, lectura.lon),
+                    hora=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        return {"nivel": nivel}
+    
+    @app.get("/api/alertas/nodo")
+    def ultimo_nodo():
+        """Ultima lectura"""
+        if not nodo:
+            raise ErrorHttp(404, "No hay lecturas de nodo")
+        return nodo
+    
     return app
