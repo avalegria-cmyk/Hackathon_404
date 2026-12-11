@@ -34,7 +34,8 @@ const leerGps = () => new Promise((resolver, rechazar) => {
 
 // Módulo 3 · Puntos seguros. Inspirado en el visor "Alístate Ecuador" de la SNGR: capas, filtros por
 // provincia/cantón/parroquia, resumen y "¿Qué hay cerca de mí?". Funciona con y sin internet.
-export default function PuntosSeguros({ modulo }) {
+// desde: ubicación que llega del módulo 1 cuando hay riesgo alto; se busca el punto más cercano y la ruta
+export default function PuntosSeguros({ modulo, desde }) {
   const esOperador = ['OPERADOR', 'ADMIN'].includes(leerSesion()?.usuario?.rol);
   const [vista, setVista] = useState('mapa');
   const [datos, setDatos] = useState({ puntos: [], cargando: true, error: '' });
@@ -170,6 +171,22 @@ export default function PuntosSeguros({ modulo }) {
       mapa.current?.centrar(pos.lat, pos.lon, 14);
     }
   }, [nino]);
+
+  // Llegada desde el mapa de alertas: punto más cercano y ruta sin pedir el GPS otra vez
+  const desdeUsado = useRef(null);
+  useEffect(() => {
+    if (!desde || datos.cargando || !nino.length || desdeUsado.current === desde) return;
+    desdeUsado.current = desde;
+    setVista('mapa');
+    buscarDesde(desde);
+    const destino = cercanosLocal(nino, desde).recomendado;
+    if (!destino) return;
+    setOcupado('ruta');
+    pedirRuta(desde, destino)
+      .then((r) => { setRuta({ ...r, destino }); mapa.current?.ajustar(r.coordenadas); })
+      .catch(() => setAviso('No se pudo trazar la ruta; el punto más cercano está marcado en el mapa.'))
+      .finally(() => setOcupado(''));
+  }, [desde, datos.cargando, nino, buscarDesde]);
 
   const queHayCerca = async () => {
     setAviso('');
