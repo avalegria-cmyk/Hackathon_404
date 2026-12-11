@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import Acceso from '../components/Acceso.jsx';
 import BotonTema from '../components/BotonTema.jsx';
 import useSosAbierto from '../hooks/useSosAbierto.js';
+import { esApp, urlServidor } from '../servidor.js';
 import useBarraVisible from '../hooks/useBarraVisible.js';
 import Icon from '../components/Icon.jsx';
 import Marca from '../components/Marca.jsx';
@@ -133,7 +134,15 @@ export default function Inicio({ alEntrar, aviso }) {
       </main>
       )}
 
-      <footer className="tienda-footer">© {ANIO} Alerta Temprana · Hackathon 404</footer>
+      <footer className="tienda-footer">
+        © {ANIO} Alerta Temprana · Hackathon 404
+        {esApp() && (
+          <button type="button" className="enlace cambiar-servidor"
+            onClick={() => { localStorage.removeItem('servidor'); window.location.reload(); }}>
+            Servidor: {urlServidor().replace(/^https?:\/\//, '')} · Cambiar
+          </button>
+        )}
+      </footer>
 
       {acceso && (
         <Acceso modoInicial={acceso} aviso={aviso} alEntrar={alEntrar} anclaRef={botonCuenta}

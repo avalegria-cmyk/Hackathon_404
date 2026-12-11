@@ -1,10 +1,10 @@
 import { leerSesion } from '../../api.js';
+import { urlServidor } from '../../servidor.js';
 
 // Los reportes se guardan primero en el celular y después se envían.
 // Si no hay señal o el servicio no responde, quedan "pendientes" y se reenvían solos al volver la conexión.
 // Más adelante, la APK podrá pasar estos mismos pendientes por la red mesh (Bluetooth) hasta un celular con internet.
 
-const API_URL = import.meta.env.VITE_API_URL || '';
 const EVENTO = 'reportes-cambiaron';
 
 const clave = () => `reportes:${leerSesion()?.usuario?.id ?? 'anonimo'}`;
@@ -44,7 +44,7 @@ const enviar = async (reporte) => {
   let respuesta;
   try {
     // Con barra final: Nginx redirige /api/reportes a /api/reportes/ y en la redirección se pierde el POST
-    respuesta = await fetch(`${API_URL}/api/reportes/`, {
+    respuesta = await fetch(`${urlServidor()}/api/reportes/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(sesion ? { Authorization: `Bearer ${sesion.token}` } : {}) },
       body: JSON.stringify(datos),
@@ -108,7 +108,7 @@ const traerRevisiones = async () => {
   const sesion = leerSesion();
   if (!sesion || !leerReportes().some((r) => r.envio.estado === 'enviado' && !r.envio.revision)) return;
   try {
-    const respuesta = await fetch(`${API_URL}/api/reportes/mios`, { headers: { Authorization: `Bearer ${sesion.token}` } });
+    const respuesta = await fetch(`${urlServidor()}/api/reportes/mios`, { headers: { Authorization: `Bearer ${sesion.token}` } });
     if (!respuesta.ok) return;
     const { reportes } = await respuesta.json();
     const revisados = new Map(reportes.filter((r) => r.revision).map((r) => [r.id, r]));

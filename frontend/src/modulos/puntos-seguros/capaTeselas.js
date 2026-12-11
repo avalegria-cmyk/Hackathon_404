@@ -1,15 +1,15 @@
 import L from 'leaflet';
+import { urlServidor } from '../../servidor.js';
 
 // Capa de mapa que funciona con y sin internet.
 // Cada tesela se pide al servicio (/api/puntos-seguros/teselas/...), que la saca de su MBTiles, de su copia o de OpenStreetMap.
 // Además se guarda en el celular (Cache API): lo que ya se vio, o lo que se guardó con "Guardar esta zona", se ve sin conexión.
 // Se muestra como data: URL porque la política de seguridad del frontend solo permite imágenes propias o data:.
 
-const API_URL = import.meta.env.VITE_API_URL || '';
 const CACHE = 'puntos-seguros-teselas-v1';
 const VACIA = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const hayCache = () => typeof caches !== 'undefined';
-export const urlTesela = (z, x, y) => `${API_URL}/api/puntos-seguros/teselas/${z}/${x}/${y}.png`;
+export const urlTesela = (z, x, y) => `${urlServidor()}/api/puntos-seguros/teselas/${z}/${x}/${y}.png`;
 
 const aDataUrl = (blob) => new Promise((resolver, rechazar) => {
   const lector = new FileReader();

@@ -1,10 +1,10 @@
 import { api, leerSesion } from '../../api.js';
+import { esApp, urlServidor } from '../../servidor.js';
 
 // SOS: pedido de ayuda de un toque. Igual que los reportes, primero se guarda en el celular y después se envía:
 // sin señal queda pendiente y se reenvía solo. El paquete (id, ubicación, hora, canal, saltos) es el mismo
 // que pasará la red mesh de la APK de un celular a otro hasta llegar a uno con internet.
 
-const API_URL = import.meta.env.VITE_API_URL || '';
 const CLAVE = 'sos:enviados';
 const EVENTO = 'sos-cambio';
 
@@ -34,7 +34,7 @@ const enviar = async (sos) => {
   const sesion = leerSesion();
   let respuesta;
   try {
-    respuesta = await fetch(`${API_URL}/api/reportes/sos`, {
+    respuesta = await fetch(`${urlServidor()}/api/reportes/sos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(sesion ? { Authorization: `Bearer ${sesion.token}` } : {}) },
       body: JSON.stringify({ ...paquete, endpoint: await miEndpoint() }),
@@ -89,7 +89,8 @@ export const borrarSos = (id) => guardar(leer().filter((s) => s.id !== id));
 // ---- Avisos de SOS cercanos (notificaciones push) ----
 const CLAVE_AVISOS = 'sos:avisos';
 
-export const avisosSoportados = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+// En la APK las notificaciones push necesitan Firebase (siguiente versión): por ahora solo en el navegador
+export const avisosSoportados = () => !esApp() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 const registro = async () => {
   if (!avisosSoportados()) return null;

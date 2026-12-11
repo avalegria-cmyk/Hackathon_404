@@ -1,5 +1,5 @@
+import { urlServidor } from './servidor.js';
 // Todas las solicitudes van a /api/...; en desarrollo Vite las reenvía a cada microservicio
-const API_URL = import.meta.env.VITE_API_URL || '';
 const CLAVE = 'sesion';
 
 // sessionStorage se borra al cerrar la pestaña
@@ -24,7 +24,7 @@ export const api = async (ruta, { method = 'GET', body } = {}) => {
   const sesion = leerSesion();
   let respuesta;
   try {
-    respuesta = await fetch(`${API_URL}/api${ruta}`, {
+    respuesta = await fetch(`${urlServidor()}/api${ruta}`, {
       method,
       headers: {
         ...(body ? { 'Content-Type': 'application/json' } : {}),
