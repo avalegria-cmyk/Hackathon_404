@@ -77,6 +77,10 @@
 .tr-fase-antes.activa { background: #3f7fb0; }
 .tr-fase-durante.activa { background: #c8483f; }
 .tr-fase-despues.activa { background: #3f8f6a; }
+.tr-video { margin-bottom: 20px; padding: 18px; }
+.tr-video h2 { margin: 0 0 6px; color: #294653; font-size: 18px; }
+.tr-video p { margin: 0 0 14px; color: #71838d; font-size: 13px; }
+.tr-video video { display: block; width: 100%; max-height: 70vh; aspect-ratio: 16 / 9; border-radius: 10px; background: #10232b; object-fit: contain; }
 .tr-quiz { margin-top: 26px; padding: 24px; }
 .tr-quiz h2 { margin: 0; font-size: 18px; }
 .tr-quiz ol { display: grid; gap: 14px; margin: 18px 0 0; padding: 0; list-style: none; }
