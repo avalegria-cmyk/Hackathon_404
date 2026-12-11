@@ -100,7 +100,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #79b5ce; outline-offs
 .note-icon { display: grid; width: 32px; height: 32px; place-items: center; color: #4f93b5; border-radius: 8px; background: #dcedf5; }
 .sidebar-note p { margin: 13px 0 6px; color: #344f5d; font-size: 12px; font-weight: 600; line-height: 1.5; }
 .sidebar-note > span:last-child { color: #718a97; font-size: 10px; }
-.sidebar-profile { display: flex; align-items: center; gap: 10px; margin-top: 19px; padding: 15px 1px 0; border-top: 1px solid #d3e6ee; }
+.sidebar-profile { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 15px 1px 0; border-top: 1px solid #d3e6ee; }
 .avatar { display: grid; flex: 0 0 auto; width: 37px; height: 37px; place-items: center; color: #34596a; border: 1px solid #b6dce9; border-radius: 50%; background: #c9e8f4; font-size: 13px; font-weight: 700; }
 .profile-copy { display: grid; min-width: 0; gap: 3px; }
 .profile-copy strong { overflow: hidden; color: #344f5d; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -410,3 +410,12 @@ html { scroll-padding-top: 80px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---- Reporte de emergencia sin cuenta (módulo 4) ---- */
+.boton-reportar { color: #fff; background: #c8443a; }
+.boton-reportar:hover:not(:disabled) { background: #b23a31; }
+.estado-pill.estado-abierto { color: #a33a2e; background: #fdecea; }
+.reporte-publico { display: grid; gap: 14px; }
+.reporte-volver { font-size: 13px; }
+.reporte-sin-cuenta { margin: 0; padding: 12px 14px; color: #4b6573; border: 1px solid #d7e8ef; border-radius: 12px; background: #fff; font-size: 12px; line-height: 1.6; }
+.modulo-icono + h3 { margin-top: 16px !important; }

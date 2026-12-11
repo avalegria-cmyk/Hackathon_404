@@ -4,15 +4,13 @@ import Icon from './components/Icon.jsx';
 import Marca from './components/Marca.jsx';
 import PantallaCarga from './components/PantallaCarga.jsx';
 import { MODULOS } from './modulos.js';
+import Alertas from './modulos/alertas/Alertas.jsx';
+import PuntosSeguros from './modulos/puntos-seguros/PuntosSeguros.jsx';
+import Reportes from './modulos/reportes/Reportes.jsx';
 import Inicio from './pages/Inicio.jsx';
 import Modulo from './pages/Modulo.jsx';
 import Resumen from './pages/Resumen.jsx';
 import TramitesModulo from './modulos/tramites/TramitesModulo.jsx';
-
-// Pantalla real de cada módulo; los que no están aquí muestran "en construcción"
-const PAGINAS = {
-  tramites: TramitesModulo,
-};
 
 const ESPERA_CARGA = 1400; // la pantalla de carga se ve al menos este tiempo (ms)
 const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
@@ -72,7 +70,6 @@ export default function App() {
 
   const actual = SECCIONES.find((s) => s.id === seccion) ?? SECCIONES[0];
   const inicial = nombre.slice(0, 1).toUpperCase();
-  const Pagina = actual.modulo ? PAGINAS[actual.modulo.id] ?? Modulo : null;
 
   return (
     <div className="app-shell">
@@ -96,12 +93,6 @@ export default function App() {
             </button>
           ))}
         </nav>
-
-        <div className="sidebar-note">
-          <span className="note-icon"><Icon name="shield" size={18} /></span>
-          <p>Cada módulo es un microservicio independiente.</p>
-          <span>Acceso con JWT de 30 minutos.</span>
-        </div>
 
         <div className="sidebar-profile">
           <span className="avatar">{inicial}</span>
@@ -127,9 +118,12 @@ export default function App() {
         </header>
 
         <div className="page-content" key={actual.id}>
-          {Pagina
-            ? <Pagina modulo={actual.modulo} />
-            : <Resumen nombre={nombre} alAbrir={setSeccion} />}
+          {!actual.modulo && <Resumen nombre={nombre} alAbrir={setSeccion} />}
+          {actual.id === 'alertas' && <Alertas modulo={actual.modulo} />}
+          {actual.id === 'puntos-seguros' && <PuntosSeguros modulo={actual.modulo} />}
+          {actual.id === 'reportes' && <Reportes modulo={actual.modulo} />}
+          {actual.id === 'tramites' && <TramitesModulo modulo={actual.modulo} />}
+          {actual.modulo && !['alertas', 'puntos-seguros', 'reportes', 'tramites'].includes(actual.id) && <Modulo modulo={actual.modulo} />}
         </div>
         <footer className="page-footer"><span>Alerta Temprana · Microservicios</span><span>Hackathon 404</span></footer>
       </main>

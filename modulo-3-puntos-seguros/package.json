@@ -1,0 +1,14 @@
+{
+  "name": "modulo-3-puntos-seguros",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Puntos seguros (albergues, comités comunitarios, zonas altas), punto más cercano, rutas y botón SOS con relevo mesh",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "test": "node --test",
+    "teselas": "node --env-file-if-exists=.env scripts/descargar-teselas.js"
+  }
+}

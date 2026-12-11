@@ -7,3 +7,17 @@ iniciar_reto.sh
 .claude/
 !.env.example
 *.local.md
+
+# Datos crudos de entrenamiento (ECU 911): no se suben, solo el modelo entrenado
+modulo-4-reportes-ciudadanos/datos-entrenamiento/
+.ipynb_checkpoints/
+modulo-4-reportes-ciudadanos/entrenamiento/.venv/
+modulo-4-reportes-ciudadanos/.venv/
+modulo-4-reportes-ciudadanos/datos/
+.pytest_cache/
+
+# Módulo 1: datos crudos (HydroSHEDS, lluvia, eventos); solo se sube lo procesado
+modulo-1-alerta-temprana/datos-entrenamiento/
+modulo-1-alerta-temprana/.venv/
+modulo-1-alerta-temprana/datos/
+modulo-1-alerta-temprana/entrenamiento/.venv/

@@ -118,6 +118,20 @@ En desarrollo, Vite reenvía cada prefijo `/api/...` al puerto de su microservic
 - con cualquier librería JWT y el mismo `JWT_SECRET`, o
 - llamando a `GET /api/auth/perfil` con ese token: responde 200 con el usuario, o 401 si el token no es válido.
 
+## Roles
+
+Cada cuenta tiene un rol, que viaja dentro del token: `CIUDADANO` (el de toda cuenta nueva), `OPERADOR` (revisa reportes) o `ADMIN`. No hay ninguna ruta web para cambiar roles: se asignan con un comando en el servidor, y la persona debe cerrar sesión y volver a entrar.
+
+```bash
+docker compose exec servicio-auth node src/rol.js correo@ejemplo.com OPERADOR
+```
+
+Sin Docker, desde `servicio-auth/`:
+
+```bash
+npm run rol -- correo@ejemplo.com OPERADOR
+```
+
 ## Pruebas
 
 ```bash

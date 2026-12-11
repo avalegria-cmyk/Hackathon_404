@@ -58,6 +58,8 @@ services:
     environment:
       <<: *entorno-modulo
       PORT: 4001
+      # Reportes ciudadanos para el mapa; si el módulo 4 no está levantado, el mapa sigue sin ellos
+      REPORTES_URL: http://modulo-reportes:4004
 
   modulo-tramites:
     <<: *modulo
@@ -96,6 +98,9 @@ services:
     environment:
       <<: *entorno-modulo
       PORT: 4003
+    # Base SQLite (correcciones de ubicación, alertas SOS), copia de teselas y mapa ecuador.mbtiles
+    volumes:
+      - datos-puntos:/app/datos
 
   modulo-reportes:
     <<: *modulo
@@ -104,6 +109,9 @@ services:
     environment:
       <<: *entorno-modulo
       PORT: 4004
+    # Los reportes se guardan en SQLite dentro de este volumen
+    volumes:
+      - datos-reportes:/app/datos
 
 networks:
   red-hackathon:
@@ -112,3 +120,5 @@ volumes:
   datos-auth:
   datos-tramites:
   videos-capacitacion:
+  datos-reportes:
+  datos-puntos:

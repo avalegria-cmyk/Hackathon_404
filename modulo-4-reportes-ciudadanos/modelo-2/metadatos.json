@@ -1,0 +1,85 @@
+{
+  "modelo": "Random Forest",
+  "version": "2.0.0",
+  "nombre": "Modelo 2 · eventos confirmados, lluvia y reportes recientes",
+  "pregunta": "probabilidad de que ocurra un evento de la categoría en la parroquia y el mes, dada la lluvia",
+  "fuentes": {
+    "eventos": "SNGR · Registro histórico de eventos peligrosos 2010-2023 (capa pública Esri Ecuador)",
+    "lluvia": "NASA POWER · PRECTOTCORR diaria, celdas de 0,5°",
+    "susceptibilidad": "SNGR · zonas susceptibles a inundaciones y a movimientos en masa",
+    "prueba_externa": "ECU 911 · incidentes enero-octubre 2026"
+  },
+  "categorias": {
+    "inundacion": [
+      "INUNDACIÓN"
+    ],
+    "lluvia_fuerte": [
+      "VENDAVAL",
+      "TORMENTA ELÉCTRICA",
+      "GRANIZADA"
+    ],
+    "deslizamiento": [
+      "DESLIZAMIENTO",
+      "ALUVIÓN",
+      "SOCAVAMIENTO",
+      "HUNDIMIENTO",
+      "SUBSIDENCIA"
+    ],
+    "incendio_forestal": [
+      "INCENDIO FORESTAL"
+    ]
+  },
+  "categorias_siempre_en_revision": [
+    "sismo",
+    "otro"
+  ],
+  "umbral_por_categoria": {
+    "inundacion": 0.7194,
+    "lluvia_fuerte": 0.5631,
+    "deslizamiento": 0.7826,
+    "incendio_forestal": 0.8027
+  },
+  "variables_numericas": [
+    "historial_parroquia",
+    "historial_parroquia_mes",
+    "historial_canton",
+    "actividad_log",
+    "lluvia_mes",
+    "lluvia_max_1d",
+    "lluvia_max_3d",
+    "lluvia_mes_anterior",
+    "anomalia_lluvia",
+    "area_inundable_log",
+    "area_inundable_alta_log",
+    "susceptibilidad_mm",
+    "mes_sin",
+    "mes_cos"
+  ],
+  "variables_categoricas": [
+    "categoria",
+    "region",
+    "provincia"
+  ],
+  "metricas_prueba_2021_2023": {
+    "PR-AUC": 0.3078,
+    "ROC-AUC": 0.8671,
+    "F1": 0.3611,
+    "Precisión": 0.3521,
+    "Recall": 0.3706,
+    "Exactitud balanceada": 0.6692
+  },
+  "prueba_ecu911_2026_roc_auc": {
+    "inundacion": 0.7973,
+    "lluvia_fuerte": 0.7624,
+    "deslizamiento": 0.7706,
+    "incendio_forestal": 0.8337
+  },
+  "filas_entrenamiento_final": 664848,
+  "versiones": {
+    "scikit-learn": "1.9.0",
+    "xgboost": "3.2.0",
+    "pandas": "3.0.3",
+    "numpy": "2.1.3",
+    "geopandas": "1.2.1"
+  }
+}

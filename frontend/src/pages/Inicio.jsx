@@ -3,14 +3,25 @@ import Acceso from '../components/Acceso.jsx';
 import Icon from '../components/Icon.jsx';
 import Marca from '../components/Marca.jsx';
 import { MODULOS } from '../modulos.js';
+import Alertas from '../modulos/alertas/Alertas.jsx';
+import Reportes from '../modulos/reportes/Reportes.jsx';
+
+const MODULO_REPORTES = MODULOS.find((m) => m.id === 'reportes');
+const MODULO_ALERTAS = MODULOS.find((m) => m.id === 'alertas');
 
 const ANIO = new Date().getFullYear();
+// Módulos que se abren sin cuenta y el texto de su botón
+const PUBLICOS = { alertas: 'Ver el mapa de alertas →', reportes: 'Reportar sin cuenta →' };
 
 // Página pública: presenta el sistema; para entrar se inicia sesión o se crea una cuenta
 export default function Inicio({ alEntrar, aviso }) {
   // Si la sesión venció, el panel aparece abierto con el aviso
   const [acceso, setAcceso] = useState(aviso ? 'login' : null);
   const botonCuenta = useRef(null);
+  // Módulos abiertos sin cuenta (reporte de emergencia y mapa de alertas): se abren aquí mismo
+  const [abierto, setAbierto] = useState(null);
+  const abrir = (id) => { setAbierto(id); window.scrollTo(0, 0); };
+  const abrirReporte = () => abrir('reportes');
 
   return (
     <div className="tienda">
@@ -32,6 +43,21 @@ export default function Inicio({ alEntrar, aviso }) {
         </div>
       </header>
 
+      {abierto === 'alertas' ? (
+        <main className="tienda-main reporte-publico">
+          <button type="button" className="enlace reporte-volver" onClick={() => setAbierto(null)}>← Volver al inicio</button>
+          <Alertas modulo={MODULO_ALERTAS} />
+        </main>
+      ) : abierto === 'reportes' ? (
+        <main className="tienda-main reporte-publico">
+          <button type="button" className="enlace reporte-volver" onClick={() => setAbierto(null)}>← Volver al inicio</button>
+          <p className="reporte-sin-cuenta" role="note">
+            Estás reportando <strong>sin cuenta</strong>: tu reporte llega a un operador para que lo revise.
+            Si creas una cuenta, podrás seguirlo desde cualquier celular.
+          </p>
+          <Reportes modulo={MODULO_REPORTES} />
+        </main>
+      ) : (
       <main className="tienda-main">
         <section className="tienda-hero">
           <span className="panel-kicker">ALERTA TEMPRANA · ECUADOR</span>
@@ -45,6 +71,9 @@ export default function Inicio({ alEntrar, aviso }) {
             <span><Icon name="shield" size={16} /> Cuenta protegida con JWT</span>
           </div>
           <div className="inicio-acciones">
+            <button type="button" className="button boton-reportar" onClick={abrirReporte}>
+              <Icon name="reporte" size={17} /> Reportar una emergencia
+            </button>
             <button type="button" className="button button-primary" onClick={() => setAcceso('registro')}>
               <Icon name="registro" size={17} /> Crear cuenta gratis
             </button>
@@ -56,20 +85,25 @@ export default function Inicio({ alEntrar, aviso }) {
 
         <section id="modulos" className="tienda-catalogo" aria-labelledby="titulo-modulos">
           <div className="tienda-catalogo-heading">
-            <div>
-              <h2 id="titulo-modulos">Cuatro módulos, un mismo objetivo</h2>
-              <span>Cada módulo es un microservicio independiente</span>
-            </div>
+            <h2 id="titulo-modulos">Cuatro módulos, un mismo objetivo</h2>
           </div>
           <ul className="modulos-grid">
-            {MODULOS.map((m) => (
+            {MODULOS.map((m) => (PUBLICOS[m.id] ? (
+              <li key={m.id}>
+                <button type="button" className="surface modulo-tarjeta modulo-boton" onClick={() => abrir(m.id)}>
+                  <span className="modulo-icono"><Icon name={m.icono} size={22} /></span>
+                  <h3>{m.nombre}</h3>
+                  <p>{m.resumen}</p>
+                  <span className="estado-pill estado-abierto">{PUBLICOS[m.id]}</span>
+                </button>
+              </li>
+            ) : (
               <li key={m.id} className="surface modulo-tarjeta">
                 <span className="modulo-icono"><Icon name={m.icono} size={22} /></span>
-                <span className="panel-kicker">MÓDULO {m.numero}</span>
                 <h3>{m.nombre}</h3>
                 <p>{m.resumen}</p>
               </li>
-            ))}
+            )))}
           </ul>
         </section>
 
@@ -82,6 +116,7 @@ export default function Inicio({ alEntrar, aviso }) {
           </ol>
         </section>
       </main>
+      )}
 
       <footer className="tienda-footer">© {ANIO} Alerta Temprana · Hackathon 404</footer>
 
