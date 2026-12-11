@@ -41,6 +41,16 @@ class Validador:
         p = self.parroquias.loc[cod]
         return {"parroquia": p["parroquia"], "canton": p["canton"], "provincia": p["provincia"]}
 
+    def parroquia_cercana(self, lat: float, lon: float) -> str | None:
+        """Código de la parroquia cuyo punto está más cerca (o None si el más cercano queda a más de LIMITE_KM)."""
+        p = self.parroquias
+        lat_r, lon_r = np.radians(p["lat"].to_numpy(float)), np.radians(p["lon"].to_numpy(float))
+        a = (np.sin((lat_r - math.radians(lat)) / 2) ** 2
+             + np.cos(lat_r) * math.cos(math.radians(lat)) * np.sin((lon_r - math.radians(lon)) / 2) ** 2)
+        km = 6371 * 2 * np.arcsin(np.sqrt(a))
+        i = int(np.argmin(km))
+        return str(p.index[i]) if km[i] <= LIMITE_KM else None
+
     def localidad(self, cod: str, lat: float | None, lon: float | None) -> str:
         """¿El GPS del celular cae cerca de la parroquia que se reportó?"""
         if lat is None or lon is None:

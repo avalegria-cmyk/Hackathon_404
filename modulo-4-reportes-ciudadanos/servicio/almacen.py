@@ -26,7 +26,39 @@ CREATE TABLE IF NOT EXISTS reportes (
 );
 CREATE INDEX IF NOT EXISTS reportes_usuario ON reportes (usuario_id, recibido_en);
 CREATE INDEX IF NOT EXISTS reportes_estado ON reportes (estado, recibido_en);
+
+-- Pedidos de ayuda (SOS): ubicación exacta para poder llegar, sin foto ni formulario
+CREATE TABLE IF NOT EXISTS sos (
+  id TEXT PRIMARY KEY,
+  usuario_id TEXT NOT NULL,
+  usuario_nombre TEXT,
+  lat REAL NOT NULL, lon REAL NOT NULL, precision_m REAL,
+  personas INTEGER NOT NULL,
+  mensaje TEXT,
+  cod_parroquia TEXT,
+  creado_en TEXT NOT NULL,
+  recibido_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  canal TEXT NOT NULL,
+  saltos INTEGER NOT NULL DEFAULT 0,
+  avisados INTEGER NOT NULL DEFAULT 0,
+  atendido_por TEXT, atendido_en TEXT
+);
+CREATE INDEX IF NOT EXISTS sos_recibido ON sos (recibido_en);
+
+-- Celulares que aceptaron recibir avisos de SOS cercanos. La ubicación se guarda redondeada (~100 m)
+CREATE TABLE IF NOT EXISTS suscripciones (
+  endpoint TEXT PRIMARY KEY,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  lat REAL NOT NULL, lon REAL NOT NULL,
+  actualizado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS suscripciones_zona ON suscripciones (lat, lon);
 """
+
+SOS_PUBLICAS = ("id", "lat", "lon", "precision_m", "personas", "mensaje", "cod_parroquia", "creado_en",
+                "recibido_en", "canal", "saltos", "avisados", "atendido_en")
+GRADOS_KM = 1 / 111  # ~1 km en grados cerca del ecuador, para filtrar por caja antes de medir
 
 PUBLICAS = ("id", "categoria", "gravedad", "afectaciones", "personas_en_peligro", "cod_parroquia", "localidad",
             "descripcion", "fecha_evento", "recibido_en", "estado", "probabilidad", "motivo",
@@ -116,6 +148,78 @@ class Almacen:
                 (decision, por, nota, id_),
             )
         return cambio.rowcount == 1
+
+    # ---- SOS ----
+    def guardar_sos(self, s: dict) -> None:
+        with self._lock, self._db:
+            self._db.execute(
+                """INSERT INTO sos (id, usuario_id, usuario_nombre, lat, lon, precision_m, personas, mensaje,
+                   cod_parroquia, creado_en, canal, saltos)
+                   VALUES (:id, :usuario_id, :usuario_nombre, :lat, :lon, :precision_m, :personas, :mensaje,
+                   :cod_parroquia, :creado_en, :canal, :saltos)""", s)
+
+    def buscar_sos(self, id_: str, operador: bool = False) -> dict | None:
+        with self._lock:
+            fila = self._db.execute("SELECT * FROM sos WHERE id = ?", (id_,)).fetchone()
+        return self._sos(fila, operador) if fila else None
+
+    def sos_desde(self, desde: str, operador: bool = False, limite: int = 200) -> list[dict]:
+        """SOS recibidos desde una fecha; primero los que nadie ha atendido."""
+        with self._lock:
+            filas = self._db.execute(
+                """SELECT * FROM sos WHERE recibido_en >= ?
+                   ORDER BY atendido_en IS NOT NULL, recibido_en DESC LIMIT ?""", (desde, limite)).fetchall()
+        return [self._sos(f, operador) for f in filas]
+
+    def sos_en_caja(self, lat: float, lon: float, km: float, desde: str) -> list[dict]:
+        d = km * GRADOS_KM
+        with self._lock:
+            filas = self._db.execute(
+                """SELECT * FROM sos WHERE atendido_en IS NULL AND recibido_en >= ?
+                   AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? ORDER BY recibido_en DESC LIMIT 50""",
+                (desde, lat - d, lat + d, lon - d, lon + d)).fetchall()
+        return [self._sos(f) for f in filas]
+
+    def marcar_avisados(self, id_: str, cantidad: int) -> None:
+        with self._lock, self._db:
+            self._db.execute("UPDATE sos SET avisados = ? WHERE id = ?", (cantidad, id_))
+
+    def atender_sos(self, id_: str, por: str) -> bool:
+        with self._lock, self._db:
+            cambio = self._db.execute(
+                """UPDATE sos SET atendido_por = ?, atendido_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                   WHERE id = ? AND atendido_en IS NULL""", (por, id_))
+        return cambio.rowcount == 1
+
+    @staticmethod
+    def _sos(fila: sqlite3.Row, operador: bool = False) -> dict:
+        datos = {k: fila[k] for k in SOS_PUBLICAS}
+        if operador:
+            datos["usuario_nombre"] = fila["usuario_nombre"]
+        return datos
+
+    # ---- Suscripciones a avisos ----
+    def suscribir(self, endpoint: str, p256dh: str, auth: str, lat: float, lon: float) -> None:
+        with self._lock, self._db:
+            self._db.execute(
+                """INSERT INTO suscripciones (endpoint, p256dh, auth, lat, lon) VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth,
+                   lat = excluded.lat, lon = excluded.lon,
+                   actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')""",
+                (endpoint, p256dh, auth, round(lat, 3), round(lon, 3)))
+
+    def desuscribir(self, endpoints: list[str]) -> None:
+        with self._lock, self._db:
+            self._db.executemany("DELETE FROM suscripciones WHERE endpoint = ?", [(e,) for e in endpoints])
+
+    def suscripciones_en_caja(self, lat: float, lon: float, km: float) -> list[dict]:
+        d = km * GRADOS_KM
+        with self._lock:
+            filas = self._db.execute(
+                """SELECT endpoint, p256dh, auth, lat, lon FROM suscripciones
+                   WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? LIMIT 5000""",
+                (lat - d, lat + d, lon - d, lon + d)).fetchall()
+        return [dict(f) for f in filas]
 
     @staticmethod
     def _publica(fila: sqlite3.Row) -> dict:

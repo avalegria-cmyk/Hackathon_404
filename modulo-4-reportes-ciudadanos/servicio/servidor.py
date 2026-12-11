@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .almacen import Almacen
 from .app import crear_app
+from .avisos import CONTACTO, Avisador
 from .validador import Validador
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -21,8 +22,13 @@ secreto = os.environ.get("JWT_SECRET")
 if not secreto:
     sys.exit("Falta JWT_SECRET. Copia .env.example a .env con el mismo secreto de servicio-auth.")
 
+# Sin VAPID_PRIVADA el SOS se guarda y lo ve el operador, pero no se avisa a los celulares cercanos
+privada = os.environ.get("VAPID_PRIVADA")
+avisador = Avisador(privada, os.environ.get("VAPID_CONTACTO") or CONTACTO) if privada else None
+
 app = crear_app(
     Validador(Path(os.environ.get("MODELO_DIR", RAIZ / "modelo-2"))),
     Almacen(os.environ.get("DB_PATH", str(RAIZ / "datos" / "reportes.db"))),
     secreto,
+    avisador,
 )
