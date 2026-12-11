@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, ChevronRight, CircleCheck, Clock, LoaderCircle, MapPin, WifiOff } from 'lucide-react';
 import DetalleSos from './DetalleSos.jsx';
 import { leerGps } from './ubicacion.js';
+import { esApp } from '../../servidor.js';
 import {
   activarAvisos, actualizarZonaAvisos, alCambiarSos, crearSos, desactivarAvisos, estadoAvisos, formatoDistancia,
   leerSos, sincronizarSos, sosCercanos,
 } from './sos.js';
 
 const MANTENER_MS = 2000; // se mantiene presionado para evitar un SOS por un toque sin querer
-const REVISAR_CERCANOS_MS = 60_000;
+// En la APK no hay avisos push todavía: la lista es la forma de enterarse, por eso se revisa más seguido
+const REVISAR_CERCANOS_MS = esApp() ? 20_000 : 60_000;
 const PERSONAS = [1, 2, 3, 4, 5];
 
 const haceCuanto = (iso) => {
@@ -17,7 +19,9 @@ const haceCuanto = (iso) => {
 };
 
 // ¿Ya hay permiso de ubicación? Así no se pide el GPS al abrir la pantalla si la persona no lo dio antes
+// En la APK el permiso lo pide Android al abrir y el WebView no lo informa por navigator.permissions
 const ubicacionPermitida = async () => {
+  if (esApp()) return true;
   try {
     return (await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'granted';
   } catch {
@@ -34,6 +38,7 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
   const [avisos, setAvisos] = useState('cargando');
   const [errorAvisos, setErrorAvisos] = useState('');
   const [cercanos, setCercanos] = useState([]);
+  const [estadoCercanos, setEstadoCercanos] = useState('inactivo'); // inactivo | buscando | listo | sin-gps | sin-conexion
   const [abierto, setAbierto] = useState(sosAbierto ?? null);
   const temporizador = useRef(null);
 
@@ -52,14 +57,22 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
   // SOS cercanos: se revisan cada minuto si ya hay permiso de ubicación
   const revisarCercanos = useCallback(async (pedirGps = false) => {
     if (!pedirGps && !(await ubicacionPermitida())) return;
+    setEstadoCercanos((e) => (e === 'inactivo' ? 'buscando' : e));
+    let yo;
     try {
-      const yo = await leerGps();
+      yo = await leerGps();
+    } catch {
+      setEstadoCercanos('sin-gps'); // se intenta en la próxima vuelta
+      return;
+    }
+    try {
       const { sos } = await sosCercanos(yo);
       const propios = new Set(leerSos().map((s) => s.id));
       setCercanos(sos.filter((s) => !propios.has(s.id)));
+      setEstadoCercanos('listo');
       actualizarZonaAvisos(yo);
     } catch {
-      // sin ubicación o sin señal: se intenta en la próxima vuelta
+      setEstadoCercanos('sin-conexion');
     }
   }, []);
 
@@ -125,6 +138,16 @@ export default function PanelSos({ sosAbierto, alCerrarSos }) {
   return (
     <div className="sos-zona">
       {abierto && <DetalleSos id={abierto} alCerrar={cerrarDetalle} />}
+
+      {cercanos.length === 0 && estadoCercanos !== 'inactivo' && (
+        <p className="sos-cercanos-estado" role="status">
+          {estadoCercanos === 'buscando' && 'Buscando pedidos de ayuda cerca de ti…'}
+          {estadoCercanos === 'listo' && 'No hay pedidos de ayuda a menos de 2 km.'}
+          {estadoCercanos === 'sin-gps' && 'No se pudo leer tu ubicación: activa el GPS para ver pedidos de ayuda cercanos.'}
+          {estadoCercanos === 'sin-conexion' && 'Sin conexión con el servidor: no se pueden ver pedidos de ayuda cercanos.'}
+          <button type="button" className="texto-boton" onClick={() => revisarCercanos(true)}>Actualizar</button>
+        </p>
+      )}
 
       {cercanos.length > 0 && (
         <section className="surface sos-cercanos" aria-labelledby="sos-cercanos-titulo">
