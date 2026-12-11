@@ -5,6 +5,7 @@ import Marca from './components/Marca.jsx';
 import PantallaCarga from './components/PantallaCarga.jsx';
 import { MODULOS } from './modulos.js';
 import Alertas from './modulos/alertas/Alertas.jsx';
+import PuntosSeguros from './modulos/puntos-seguros/PuntosSeguros.jsx';
 import Reportes from './modulos/reportes/Reportes.jsx';
 import Inicio from './pages/Inicio.jsx';
 import Modulo from './pages/Modulo.jsx';
@@ -118,8 +119,9 @@ export default function App() {
         <div className="page-content" key={actual.id}>
           {!actual.modulo && <Resumen nombre={nombre} alAbrir={setSeccion} />}
           {actual.id === 'alertas' && <Alertas modulo={actual.modulo} />}
+          {actual.id === 'puntos-seguros' && <PuntosSeguros modulo={actual.modulo} />}
           {actual.id === 'reportes' && <Reportes modulo={actual.modulo} />}
-          {actual.modulo && !['alertas', 'reportes'].includes(actual.id) && <Modulo modulo={actual.modulo} />}
+          {actual.modulo && !['alertas', 'puntos-seguros', 'reportes'].includes(actual.id) && <Modulo modulo={actual.modulo} />}
         </div>
         <footer className="page-footer"><span>Alerta Temprana · Microservicios</span><span>Hackathon 404</span></footer>
       </main>
