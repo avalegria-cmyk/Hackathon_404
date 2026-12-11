@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, CircleCheck, MapPin, Radio, Users } from 'lucide-react';
+import { BellRing, CircleCheck, MapPin, Radio, RadioTower, Users } from 'lucide-react';
 import DetalleSos from './DetalleSos.jsx';
 import { atenderSos, sosDelPanel } from './sos.js';
 
@@ -62,6 +62,7 @@ export default function SosOperador() {
                 {' · '}{hora.format(new Date(s.creado_en))}</small>
               <small>
                 {s.canal === 'mesh' && <><Radio size={12} aria-hidden="true" /> Llegó por la red mesh ({s.saltos} saltos) · </>}
+                {s.canal === 'nodo' && <><RadioTower size={12} aria-hidden="true" /> Botón de la estación comunitaria · </>}
                 Avisados cerca: {s.avisados}{s.atendido_en ? ` · Atendido ${hora.format(new Date(s.atendido_en))}` : ''}
               </small>
               {s.mensaje && <em>“{s.mensaje}”</em>}
