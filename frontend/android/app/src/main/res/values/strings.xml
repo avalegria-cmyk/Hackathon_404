@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Alerta Temprana</string>
+    <string name="title_activity_main">Alerta Temprana</string>
+    <string name="package_name">ec.hackathon404.alertatemprana</string>
+    <string name="custom_url_scheme">ec.hackathon404.alertatemprana</string>
+</resources>

@@ -1,0 +1,12 @@
+{
+  "appId": "ec.hackathon404.alertatemprana",
+  "appName": "Alerta Temprana",
+  "webDir": "dist-app",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
