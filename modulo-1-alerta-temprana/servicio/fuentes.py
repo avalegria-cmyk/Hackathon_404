@@ -9,8 +9,10 @@
 import json
 import os
 import ssl
+import uuid
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 
 try:
     import certifi
@@ -62,3 +64,20 @@ def caudal(puntos: list[tuple[float, float]]) -> list[dict]:
 def reportes(horas: int = 48) -> list[dict]:
     """Reportes recientes del módulo 4. Si ese servicio no está, se sigue sin reportes."""
     return _pedir_json(f"{REPORTES_URL}/api/reportes/mapa?horas={horas}", timeout=10)["reportes"]
+
+
+def enviar_sos_estacion(lat: float, lon: float, clave: str) -> None:
+    """Botón SOS de la estación ESP32 → SOS del módulo 4: lo ve el operador y se avisa a los celulares cercanos."""
+    cuerpo = {
+        "id": f"estacion-{uuid.uuid4()}",
+        "ubicacion": {"lat": lat, "lon": lon},
+        "personas": 1,
+        "mensaje": "Un vecino pulsó el botón SOS de la estación comunitaria",
+        "creado_en": datetime.now(timezone.utc).isoformat(),
+        "canal": "nodo",
+    }
+    pedido = urllib.request.Request(
+        f"{REPORTES_URL}/api/reportes/sos", data=json.dumps(cuerpo).encode(), method="POST",
+        headers={"Content-Type": "application/json", "X-Clave-Dispositivo": clave, "User-Agent": "alerta-temprana/1.0"})
+    with urllib.request.urlopen(pedido, timeout=10):  # noqa: S310 (URL fija del módulo 4)
+        pass

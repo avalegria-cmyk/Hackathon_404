@@ -30,9 +30,9 @@ def fuentes_falsas(lluvia_mm=0.0, razon_caudal=1.0, reportes=None, falla=()):
     return {"lluvia": lluvia, "caudal": caudal, "reportes": buscar_reportes}
 
 
-def cliente(**kw):
+def cliente(enviar_sos=lambda *_: None, **kw):
     estado = Estado(CAPAS, buscar=fuentes_falsas(**kw))
-    return TestClient(crear_app(estado)), estado
+    return TestClient(crear_app(estado, enviar_sos)), estado
 
 
 @pytest.fixture(scope="module")
@@ -152,3 +152,32 @@ def test_estacion_comunitaria(monkeypatch):
     assert enviar(sos=True).json() == {"nivel": "alto"}
     nodo = c.get("/api/alertas/nodo").json()
     assert nodo["sos"] and nodo["cuenca"] and "SOS" in nodo["motivos"][0]
+
+
+def test_el_boton_sos_de_la_estacion_llega_al_modulo_de_reportes(monkeypatch):
+    monkeypatch.setenv("CLAVE_DISPOSITIVO", "clave-de-prueba")
+    enviados = []
+    c, _ = cliente(enviar_sos=lambda lat, lon, clave: enviados.append((lat, lon, clave)))
+    enviar = lambda sos: c.post("/api/alertas/lecturas", headers={"X-Clave-Dispositivo": "clave-de-prueba"},
+                                json={"lat": -0.25, "lon": -79.17, "inclinacion": 0, "sos": sos})
+
+    enviar(False)
+    assert enviados == []
+    enviar(True)
+    enviar(True)  # la estación repite la lectura cada 10 s: no es un SOS nuevo
+    assert enviados == [(-0.25, -79.17, "clave-de-prueba")]
+    enviar(False)
+    enviar(True)  # se volvió a pulsar
+    assert len(enviados) == 2
+
+
+def test_si_el_modulo_de_reportes_no_responde_la_lectura_igual_se_guarda(monkeypatch):
+    monkeypatch.setenv("CLAVE_DISPOSITIVO", "clave-de-prueba")
+
+    def caido(*_):
+        raise OSError("sin conexión")
+
+    c, _ = cliente(enviar_sos=caido)
+    r = c.post("/api/alertas/lecturas", headers={"X-Clave-Dispositivo": "clave-de-prueba"},
+               json={"lat": -0.25, "lon": -79.17, "inclinacion": 0, "sos": True})
+    assert r.json() == {"nivel": "alto"} and c.get("/api/alertas/nodo").json()["sos"]
