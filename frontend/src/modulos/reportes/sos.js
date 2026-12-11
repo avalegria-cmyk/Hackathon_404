@@ -50,15 +50,24 @@ const enviar = async (sos) => {
   throw Object.assign(new Error(cuerpo?.mensaje ?? `Error ${respuesta.status}`), { reintentar });
 };
 
+// Sin internet el SOS sale además por la red mesh de la APK (malla.js escucha este evento)
+const avisarPendiente = () => window.dispatchEvent(new Event('sos-pendiente'));
+
 const procesar = async (sos) => {
   try {
     const r = await enviar(sos);
     actualizar(sos.id, { envio: { estado: 'enviado', enviadoEn: new Date().toISOString(), lugar: r.lugar ?? null } });
   } catch (e) {
     actualizar(sos.id, { envio: { estado: e.reintentar ? 'pendiente' : 'error', mensaje: e.message } });
+    if (e.reintentar) avisarPendiente();
   }
   return leer().find((s) => s.id === sos.id);
 };
+
+// Otro celular de la red mesh lo entregó al servidor
+export const marcarEntregadoPorMalla = (id) => actualizar(id, {
+  envio: { estado: 'enviado', enviadoEn: new Date().toISOString(), porMalla: true },
+});
 
 export async function crearSos({ lat, lon, precision, personas = 1, mensaje = '' }) {
   const sos = {
@@ -67,7 +76,9 @@ export async function crearSos({ lat, lon, precision, personas = 1, mensaje = ''
     envio: { estado: 'pendiente' },
   };
   guardar([sos, ...leer()]);
-  return navigator.onLine ? procesar(sos) : sos;
+  if (navigator.onLine) return procesar(sos);
+  avisarPendiente();
+  return sos;
 }
 
 let sincronizando = false;
